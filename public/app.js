@@ -186,7 +186,9 @@ async function joinCall(name, room, password) {
 
   try {
     const r = await fetch('/api/server/config');
-    state.iceServers = (await r.json()).iceServers;
+    const cfg = await r.json();
+    state.iceServers = cfg.iceServers;
+    state.turn = !!cfg.turn;
   } catch {
     state.iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
   }
@@ -381,6 +383,15 @@ function createPeer(id, name, media = {}, initiator = false) {
     if (s === 'failed') pc.restartIce();
   };
   pc.ontrack = ({ track, streams }) => attachRemoteTrack(p, track, streams[0]);
+
+  // Se o vídeo não conectar, avisa (em vez de ficar "conectando…" para sempre sem explicação)
+  setTimeout(() => {
+    if (state.peers.get(p.id) !== p || pc.connectionState === 'connected') return;
+    toastOnce(state.turn
+      ? `O vídeo com ${p.name} não conectou. Tente sair e entrar na sala de novo.`
+      : `O vídeo com ${p.name} não conectou. A rede pode estar bloqueando a conexão direta; veja Ajustes › Conexões de vídeo.`);
+    renderDiag();
+  }, 15000);
 
   if (initiator) {
     // Garante canais de áudio e vídeo mesmo sem microfone/câmera, para o outro lado conseguir enviar
@@ -991,7 +1002,50 @@ $('#file-input').onchange = (e) => {
   e.target.value = '';
   if (f) startFileShare(f);
 };
-$('#btn-settings').onclick = () => { refreshDevices(); $('#settings-modal').hidden = false; };
+$('#btn-settings').onclick = () => { refreshDevices(); $('#settings-modal').hidden = false; renderDiag(); };
+
+/* ---------------- diagnóstico das conexões ---------------- */
+// Descobre por onde o vídeo está passando: rede local, internet direta ou servidor TURN
+async function routeOf(p) {
+  try {
+    const stats = await p.pc.getStats();
+    let pair = null;
+    stats.forEach((r) => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = stats.get(r.selectedCandidatePairId); });
+    if (!pair) stats.forEach((r) => { if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r; });
+    if (!pair) return '';
+    const types = [stats.get(pair.localCandidateId)?.candidateType, stats.get(pair.remoteCandidateId)?.candidateType];
+    if (types.includes('relay')) return 'pelo servidor TURN';
+    if (types.every((t) => t === 'host')) return 'direto, pela rede local';
+    return 'direto, pela internet';
+  } catch { return ''; }
+}
+async function renderDiag() {
+  const ul = $('#diag-list');
+  if (!ul) return;
+  const items = [];
+  for (const p of state.peers.values()) {
+    const st = p.pc.connectionState;
+    let text = st === 'connected' ? 'Conectado' : st === 'failed' ? 'Falhou' : st === 'disconnected' ? 'Instável, tentando de novo' : 'Conectando…';
+    if (st === 'connected') { const r = await routeOf(p); if (r) text += ', ' + r; }
+    items.push([p.name, text, st]);
+  }
+  ul.innerHTML = '';
+  if (!items.length) { const li = document.createElement('li'); li.textContent = 'Ninguém mais na sala ainda.'; ul.append(li); }
+  for (const [name, text, st] of items) {
+    const li = document.createElement('li');
+    const b = document.createElement('b');
+    b.textContent = name;
+    const sp = document.createElement('span');
+    sp.textContent = text;
+    sp.className = st === 'connected' ? 'ok' : st === 'failed' ? 'bad' : '';
+    li.append(b, sp);
+    ul.append(li);
+  }
+  $('#diag-turn').textContent = state.turn
+    ? 'Servidor TURN ativado: se a conexão direta falhar, o vídeo passa por ele.'
+    : 'Servidor TURN desativado. Se alguém ficar em "Conectando…" (comum com celular e PC no mesmo Wi-Fi, 4G ou rede de empresa), ative um TURN gratuito: veja o README do projeto.';
+}
+setInterval(() => { if (!$('#settings-modal').hidden) renderDiag(); }, 2000);
 $('#settings-close').onclick = () => { $('#settings-modal').hidden = true; };
 $('#settings-modal').addEventListener('pointerdown', (e) => { if (e.target.id === 'settings-modal') $('#settings-modal').hidden = true; });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#settings-modal').hidden = true; });

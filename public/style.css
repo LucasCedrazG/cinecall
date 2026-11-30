@@ -188,7 +188,7 @@ input:focus, select:focus { border-color: var(--projetor); }
 .ticket .hint { font-size: 13px; color: #6b6553; margin: 12px 0 0; }
 
 /* ---------------- Chamada ---------------- */
-.call { height: 100%; display: flex; flex-direction: column; background: var(--plateia-funda); }
+.call { height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: var(--plateia-funda); overflow: hidden; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; }
 .room-info { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .room-name { font-family: var(--display); font-weight: 700; font-size: 26px; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -397,6 +397,13 @@ input:focus, select:focus { border-color: var(--projetor); }
 .shortcuts dd { margin: 0; font-size: 13px; color: var(--apagado); }
 kbd { font-family: var(--texto); font-size: 12px; font-weight: 600; background: var(--poltrona-2); border: 1px solid var(--linha); border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; }
 
+/* Diagnóstico */
+.diag { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--linha); }
+.diag-list { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.diag-list li { display: flex; justify-content: space-between; gap: 12px; }
+.diag-list .ok { color: var(--projetor); }
+.diag-list .bad { color: var(--veludo-claro); }
+
 /* Avisos */
 .toasts { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 50; pointer-events: none; }
 .toast { background: var(--pipoca); color: var(--plateia); padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 500; box-shadow: 0 10px 30px rgba(5, 6, 25, .5); animation: pop .2s ease-out; max-width: min(520px, 92vw); text-align: center; }
@@ -420,8 +427,16 @@ kbd { font-family: var(--texto); font-size: 12px; font-weight: 600; background: 
   .device-settings { grid-template-columns: 1fr; }
   .shortcuts dl { grid-template-columns: 1fr; }
   .react-tray { left: 0; transform: none; }
-  #copy-link { padding: 8px 10px; font-size: 13px; }
+  #copy-link { padding: 9px; }
+  #copy-link .copy-text { display: none; }
   .room-name { font-size: 22px; }
+  .topbar { padding: 10px 12px; }
+  .content { padding: 4px 10px 8px; gap: 8px; }
+  .controls { gap: 2px; padding: 8px 6px 10px; flex-wrap: nowrap; }
+  .ctrl { min-width: 0; flex: 1 1 0; max-width: 64px; padding: 0; }
+  .round { width: 44px; height: 44px; }
+  .ctrl.leave .round { width: 52px; }
+  .react-tray { left: 0; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }

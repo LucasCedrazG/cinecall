@@ -121,7 +121,7 @@
         <strong id="room-label" class="room-name"></strong>
         <span id="count" class="count"></span>
       </div>
-      <button id="copy-link" class="text-btn"><svg class="i"><use href="#i-link"/></svg> Copiar link da sala</button>
+      <button id="copy-link" class="text-btn" title="Copiar link da sala"><svg class="i"><use href="#i-link"/></svg><span class="copy-text">Copiar link da sala</span></button>
     </header>
 
     <main class="main">
@@ -238,6 +238,11 @@
       </div>
       <div id="settings-slot"></div>
       <label class="check"><input type="checkbox" id="sounds-on" checked> Tocar som quando alguém entra, sai ou manda mensagem</label>
+      <div class="diag">
+        <p class="shortcuts-title">Conexões de vídeo</p>
+        <ul id="diag-list" class="diag-list"></ul>
+        <p id="diag-turn" class="muted small"></p>
+      </div>
       <div class="shortcuts">
         <p class="shortcuts-title">Atalhos de teclado</p>
         <dl>

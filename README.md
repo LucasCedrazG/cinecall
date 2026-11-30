@@ -77,15 +77,24 @@ Cada pessoa assiste na **própria conta**. A extensão sincroniza o play, o paus
 
 O link usado na extensão precisa ser o mesmo endereço que os amigos usam no site (o da Vercel ou o do túnel).
 
-## Servidor TURN (se alguém não conseguir conectar)
+## Servidor TURN (se alguém ficar em "Conectando…")
 
-Algumas redes (4G de algumas operadoras, redes corporativas) bloqueiam a conexão direta. Configure um servidor TURN (ex.: Metered.ca tem plano grátis) com:
+Algumas redes bloqueiam a conexão direta entre os navegadores: celular e PC no mesmo Wi-Fi em certos roteadores, 4G de algumas operadoras, redes de empresa ou faculdade. Nesses casos o vídeo precisa passar por um servidor TURN. Em **Ajustes › Conexões de vídeo** dá para ver se o TURN está ativado e por onde cada conexão está passando.
 
-```
-TURN_URL=turn:seu-servidor:3478,turns:seu-servidor:5349
-TURN_USERNAME=usuario
-TURN_CREDENTIAL=senha
-```
+**Opção recomendada: Cloudflare (1.000 GB grátis por mês)**
+1. Crie uma conta grátis em [dash.cloudflare.com](https://dash.cloudflare.com).
+2. No menu, abra **Realtime → TURN Server** e crie um servidor TURN (qualquer nome).
+3. Copie o **Turn Token ID** e o **API Token** que aparecem.
+4. Na hospedagem (Render: *Environment*; Vercel: *Settings → Environment Variables*), adicione:
+   ```
+   CLOUDFLARE_TURN_KEY_ID=<Turn Token ID>
+   CLOUDFLARE_TURN_API_TOKEN=<API Token>
+   ```
+5. Salve e espere o site reiniciar.
+
+**Outras opções**
+- Metered / Open Relay (20 GB grátis por mês): crie a conta, copie o link de credenciais do painel e use `METERED_TURN_URL=<link>`.
+- Qualquer servidor TURN (ex.: coturn): `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL`.
 
 Outras variáveis: `PORT` (padrão 3000), `MAX_PER_ROOM` (padrão 6).
 
