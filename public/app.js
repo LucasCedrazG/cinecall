@@ -870,7 +870,7 @@ function makeTile(id, name, isLocal) {
       <label><span>Voz <b data-out="voice">100%</b></span><input type="range" min="0" max="100" value="100" data-kind="voice"></label>
       <label><span>Áudio da tela <b data-out="screen">100%</b></span><input type="range" min="0" max="100" value="100" data-kind="screen"></label>
     </div>`}`;
-  $('.fs', tile).onclick = () => (document.fullscreenElement ? document.exitFullscreen() : tile.requestFullscreen?.());
+  $('.fs', tile).onclick = () => toggleFullscreen(tile);
   tile.ondblclick = (e) => { if (!e.target.closest('.vol-pop, .tile-actions')) $('.fs', tile).click(); };
   if (!isLocal) {
     const pop = $('.vol-pop', tile);
@@ -885,6 +885,22 @@ function makeTile(id, name, isLocal) {
   }
   $('#grid').append(tile);
   return tile;
+}
+
+// Tela cheia: no computador e no Android a tela inteira do bloco; no iPhone (que não permite isso)
+// usa o player nativo do vídeo, que também gira com o celular. Sem nenhum dos dois, ocupa a janela.
+function toggleFullscreen(tile) {
+  const v = $('video', tile);
+  const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  if (fsEl) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  if (tile.classList.contains('fs-fake')) return tile.classList.remove('fs-fake');
+  const req = tile.requestFullscreen || tile.webkitRequestFullscreen;
+  if (req && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) return req.call(tile);
+  if (v.webkitEnterFullscreen && v.srcObject) {
+    v.addEventListener('webkitendfullscreen', () => v.play().catch(() => {}), { once: true });
+    try { return v.webkitEnterFullscreen(); } catch {}
+  }
+  tile.classList.add('fs-fake');
 }
 
 function setPeerVolume(id, kind, value) {

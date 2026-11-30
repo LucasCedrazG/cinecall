@@ -458,6 +458,35 @@ kbd { font-family: var(--texto); font-size: 12px; font-weight: 600; background: 
   .ctrl.leave .round { width: 52px; }
   .react-tray { left: 0; transform: none; }
 }
+/* Tela cheia "de mentira" (quando o navegador não deixa usar a de verdade) */
+.tile.fs-fake { position: fixed; inset: 0; z-index: 60; border-radius: 0; background: #000; }
+.tile.fs-fake .tile-actions { opacity: 1; }
+
+/* Celular deitado: palco à esquerda, miniaturas em coluna à direita, barras compactas */
+@media (orientation: landscape) and (max-height: 520px) {
+  .topbar { padding: 6px 12px; }
+  .room-name { font-size: 20px; }
+  .mark.small { width: 24px; height: 24px; }
+  #copy-link { padding: 7px; }
+  #copy-link .copy-text { display: none; }
+  .content { padding: 2px 10px 4px; gap: 8px; }
+  .has-stage .content { flex-direction: row; }
+  .has-stage .stage { flex-direction: row; }
+  .has-stage .grid { flex: 0 0 150px; flex-direction: column; overflow-x: hidden; overflow-y: auto; }
+  .has-stage .grid > * { flex: 0 0 100px; }
+  .grid { --cols: 2 !important; }
+  .grid[data-count="1"] { --cols: 1 !important; }
+  .grid[data-count="5"], .grid[data-count="6"] { --cols: 3 !important; }
+  .controls { padding: 4px 6px 6px; gap: 6px; flex-wrap: nowrap; }
+  .ctrl { min-width: 0; flex: 0 0 auto; width: 52px; padding: 0; }
+  .ctrl .lbl { display: none; }
+  .round { width: 40px; height: 40px; }
+  .ctrl.leave .round { width: 50px; }
+  .panel { position: fixed; inset: 0 0 52px auto; width: min(360px, 60vw); z-index: 20; border-left: 1px solid var(--linha); }
+  .tile .avatar { width: 56px; height: 56px; font-size: 24px; }
+  .tile .label { font-size: 12px; padding: 3px 8px; left: 6px; bottom: 6px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
   .reaction { animation: sumir 2.5s forwards; }
