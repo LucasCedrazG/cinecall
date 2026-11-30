@@ -420,7 +420,8 @@ kbd { font-family: var(--texto); font-size: 12px; font-weight: 600; background: 
 /* Diagnóstico */
 .diag { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--linha); }
 .diag-list { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
-.diag-list li { display: flex; justify-content: space-between; gap: 12px; }
+.diag-list li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; }
+.diag-list .diag-detail { flex-basis: 100%; color: var(--apagado); font-size: 12px; }
 .diag-list .ok { color: var(--projetor); }
 .diag-list .bad { color: var(--veludo-claro); }
 

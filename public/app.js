@@ -14,10 +14,12 @@ const QUALITY = {
   720: { width: { ideal: 1280 }, height: { ideal: 720 }, bitrate: 1_500_000 },
   1080: { width: { ideal: 1920 }, height: { ideal: 1080 }, bitrate: 2_500_000 },
 };
+// budget = banda total de envio dividida entre as pessoas (na chamada em malha, cada uma recebe uma cópia)
 const SHARE_MODE = {
-  motion: { hint: 'motion', fps: 30, bitrate: 3_000_000, degradation: 'maintain-framerate' },
-  detail: { hint: 'detail', fps: 15, bitrate: 2_000_000, degradation: 'maintain-resolution' },
+  motion: { hint: 'motion', fps: 30, budget: 10_000_000, min: 2_500_000, max: 6_000_000, degradation: 'balanced' },
+  detail: { hint: 'detail', fps: 15, budget: 6_000_000, min: 1_500_000, max: 4_000_000, degradation: 'maintain-resolution' },
 };
+const shareBitrate = (m) => Math.round(Math.min(m.max, Math.max(m.min, m.budget / Math.max(1, state.peers.size))));
 
 function loadSettings() {
   const d = { camId: '', micId: '', outId: '', quality: '480', shareMode: 'motion' };
@@ -380,7 +382,7 @@ function createPeer(id, name, media = {}, initiator = false) {
   pc.onconnectionstatechange = () => {
     const s = pc.connectionState;
     p.tile.classList.toggle('connecting', s !== 'connected');
-    if (s === 'connected') applyVideoParams(p);
+    if (s === 'connected') forEachPeer(applyVideoParams); // entrou alguém: redivide a banda
     if (s === 'failed') pc.restartIce();
   };
   pc.ontrack = ({ track, streams }) => attachRemoteTrack(p, track, streams[0]);
@@ -399,6 +401,7 @@ function createPeer(id, name, media = {}, initiator = false) {
     addOutgoing(p);
     if (!p.senders.mic) p.senders.mic = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;
     if (!p.senders.video) p.senders.video = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
+    preferH264(pc);
     // Se não conectar em 15 s, tenta de novo
     setTimeout(() => { if (state.peers.get(p.id) === p && pc.connectionState !== 'connected') pc.restartIce(); }, 15000);
   }
@@ -455,6 +458,7 @@ async function processSignal(p, { description, candidate }) {
     await pc.setRemoteDescription(description);
     if (description.type === 'offer') {
       if (p.pendingTracks) addOutgoing(p); // reaproveita os canais oferecidos
+      preferH264(pc);
       await pc.setLocalDescription();
       sendSignal(p.id, { description: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
     }
@@ -509,6 +513,7 @@ function removePeer(id) {
   p.tile.remove();
   p.audios.forEach((a) => a.remove());
   state.peers.delete(id);
+  forEachPeer(applyVideoParams);
   renderPeople();
   layout();
 }
@@ -713,6 +718,21 @@ function setShareMode(mode) {
 }
 
 // Limita a banda e define a prioridade (fluidez x nitidez) do vídeo enviado a cada pessoa
+// Coloca o H.264 na frente: PCs e celulares têm chip próprio para ele, então comprimir o vídeo
+// não pesa no processador (com o processador cheio, o navegador baixa a resolução e a imagem embaça)
+function preferH264(pc) {
+  try {
+    const caps = RTCRtpReceiver.getCapabilities?.('video')?.codecs;
+    if (!caps || !caps.some((c) => c.mimeType === 'video/H264')) return;
+    const rank = (c) => (c.mimeType === 'video/H264' ? 0 : /VP8|VP9|AV1/.test(c.mimeType) ? 1 : 2);
+    const sorted = [...caps].sort((a, b) => rank(a) - rank(b));
+    for (const t of pc.getTransceivers()) {
+      const kind = t.receiver?.track?.kind;
+      if (kind === 'video' && t.setCodecPreferences && !t.stopped) t.setCodecPreferences(sorted);
+    }
+  } catch (e) { console.warn('codec', e); }
+}
+
 async function applyVideoParams(p) {
   const sender = p.senders.video;
   if (!sender || !sender.track) return;
@@ -720,8 +740,8 @@ async function applyVideoParams(p) {
   if (!params.encodings || !params.encodings.length) return; // conexão ainda negociando
   const enc = params.encodings[0];
   if (state.media.sharing) {
-    const m = SHARE_MODE[settings.shareMode] || SHARE_MODE.motion;
-    enc.maxBitrate = m.bitrate;
+    const m = SHARE_MODE[state.shareKind === 'file' ? 'motion' : settings.shareMode] || SHARE_MODE.motion;
+    enc.maxBitrate = shareBitrate(m);
     enc.maxFramerate = m.fps;
     enc.scaleResolutionDownBy = 1;
     params.degradationPreference = m.degradation;
@@ -1036,6 +1056,29 @@ async function routeOf(p) {
     return 'direto, pela internet';
   } catch { return ''; }
 }
+const LIMIT_REASON = { cpu: 'processador do PC sobrecarregado', bandwidth: 'internet', other: 'outro motivo' };
+// Resolução que estou enviando e recebendo de cada pessoa, e por que caiu (se caiu)
+async function videoStats(p) {
+  try {
+    const stats = await p.pc.getStats();
+    let out = null, inn = null, codec = '';
+    stats.forEach((r) => {
+      if (r.type === 'outbound-rtp' && r.kind === 'video' && r.frameWidth) out = r;
+      if (r.type === 'inbound-rtp' && r.kind === 'video' && r.frameWidth) inn = r;
+    });
+    if (out?.codecId) codec = (stats.get(out.codecId)?.mimeType || '').replace('video/', '');
+    const fmt = (r) => `${r.frameWidth}×${r.frameHeight}${r.framesPerSecond ? ` a ${Math.round(r.framesPerSecond)} qps` : ''}`;
+    const parts = [];
+    if (out) {
+      let t = `enviando ${fmt(out)}${codec ? ` (${codec})` : ''}`;
+      if (out.qualityLimitationReason && out.qualityLimitationReason !== 'none') t += `, reduzido por: ${LIMIT_REASON[out.qualityLimitationReason] || out.qualityLimitationReason}`;
+      parts.push(t);
+    }
+    if (inn) parts.push(`recebendo ${fmt(inn)}`);
+    return parts.join(' · ');
+  } catch { return ''; }
+}
+
 async function renderDiag() {
   const ul = $('#diag-list');
   if (!ul) return;
@@ -1043,12 +1086,13 @@ async function renderDiag() {
   for (const p of state.peers.values()) {
     const st = p.pc.connectionState;
     let text = st === 'connected' ? 'Conectado' : st === 'failed' ? 'Falhou' : st === 'disconnected' ? 'Instável, tentando de novo' : 'Conectando…';
-    if (st === 'connected') { const r = await routeOf(p); if (r) text += ', ' + r; }
-    items.push([p.name, text, st]);
+    let detail = '';
+    if (st === 'connected') { const r = await routeOf(p); if (r) text += ', ' + r; detail = await videoStats(p); }
+    items.push([p.name, text, st, detail]);
   }
   ul.innerHTML = '';
   if (!items.length) { const li = document.createElement('li'); li.textContent = 'Ninguém mais na sala ainda.'; ul.append(li); }
-  for (const [name, text, st] of items) {
+  for (const [name, text, st, detail] of items) {
     const li = document.createElement('li');
     const b = document.createElement('b');
     b.textContent = name;
@@ -1056,6 +1100,12 @@ async function renderDiag() {
     sp.textContent = text;
     sp.className = st === 'connected' ? 'ok' : st === 'failed' ? 'bad' : '';
     li.append(b, sp);
+    if (detail) {
+      const d = document.createElement('small');
+      d.className = 'diag-detail';
+      d.textContent = detail;
+      li.append(d);
+    }
     ul.append(li);
   }
   $('#diag-turn').textContent = state.turn
