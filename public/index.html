@@ -217,7 +217,8 @@
 
           <section class="watch-section">
             <h3>Netflix, Prime Video, Disney+ e outros</h3>
-            <p class="muted">Esses serviços aparecem pretos no compartilhamento de tela. Com a extensão do CineCall, cada pessoa assiste na própria conta e o play, o pause e o avanço ficam sincronizados.</p>
+            <p class="muted">Para compartilhar uma plataforma de streaming, em "Compartilhar tela" escolha a aba <b>Guia do Chrome</b>, selecione a guia do filme e deixe ligado "Compartilhar áudio da guia". Compartilhando a janela ou a tela inteira, esses vídeos ficam pretos por causa da proteção deles.</p>
+            <p class="muted">Para cada pessoa assistir na própria conta, com a qualidade máxima, use a extensão do CineCall: ela sincroniza o play, o pause e o avanço.</p>
             <div id="stream-card" class="stream-card" hidden></div>
             <a class="text-btn" href="/cinecall-extensao.zip" download><svg class="i"><use href="#i-link"/></svg> Baixar a extensão</a>
           </section>
@@ -302,6 +303,10 @@
     </div>
   </div>
 
+  <div id="share-hint" class="share-hint" role="status" hidden>
+    <svg class="i"><use href="#i-screen"/></svg>
+    <p><b>Vai passar um vídeo de site ou de plataforma de streaming?</b> Escolha a aba <b>Guia do Chrome</b>, selecione a guia do vídeo e deixe ligado <b>"Compartilhar áudio da guia"</b>. Janela e tela inteira deixam esses vídeos pretos e sem som.</p>
+  </div>
   <div id="audios" hidden></div>
   <button id="audio-unlock" class="unlock-btn floating" hidden><svg class="i"><use href="#i-volume"/></svg> Ativar som</button>
   <div id="toasts" class="toasts" role="status" aria-live="polite"></div>

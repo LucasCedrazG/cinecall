@@ -680,18 +680,28 @@ async function toggleShare() {
   const mode = SHARE_MODE[settings.shareMode] || SHARE_MODE.motion;
   let s;
   try {
+    $('#share-hint').hidden = false; // aviso enquanto a janela de escolha do Chrome está aberta
     s = await navigator.mediaDevices.getDisplayMedia({
-      video: { width: { ideal: mode.w, max: mode.w }, height: { ideal: mode.h, max: mode.h }, frameRate: { ideal: mode.fps, max: 30 } },
+      // displaySurface 'browser': a janela de escolha já abre na aba "Guia do Chrome"
+      video: { displaySurface: 'browser', width: { ideal: mode.w, max: mode.w }, height: { ideal: mode.h, max: mode.h }, frameRate: { ideal: mode.fps, max: 30 } },
       // áudio de filme/música: sem os filtros de voz (eles cortam e abafam o som)
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       systemAudio: 'include',
+      selfBrowserSurface: 'exclude',  // tira a guia do próprio CineCall da lista
+      surfaceSwitching: 'include',    // permite trocar de guia sem parar de compartilhar
+      preferCurrentTab: false,
     });
+    $('#share-hint').hidden = true;
   } catch (e) {
+    $('#share-hint').hidden = true;
     if (e.name !== 'NotAllowedError') toast('Não foi possível compartilhar a tela.');
     return;
   }
   startShareStream(s, 'screen');
-  if (!screenAudioTrack()) toast('A tela foi compartilhada sem som. Para levar o áudio, escolha uma "Guia do Chrome" e deixe ligado "Compartilhar áudio da guia". Janelas não enviam som; na tela inteira, ligue "Compartilhar áudio do sistema".', 9000);
+  if (!screenAudioTrack()) toast('A tela foi compartilhada sem som. Para levar o áudio, escolha "Guia do Chrome" e deixe ligado "Compartilhar áudio da guia". Janelas não enviam som; na tela inteira, ligue "Compartilhar áudio do sistema".', 9000);
+  else if (s.getVideoTracks()[0].getSettings().displaySurface && s.getVideoTracks()[0].getSettings().displaySurface !== 'browser') {
+    toast('Dica: vídeos de plataformas de streaming ficam pretos ao compartilhar janela ou tela inteira. Para eles, compartilhe a guia do Chrome.', 8000);
+  }
 }
 
 // Envia para a sala um stream de tela ou de arquivo de vídeo
