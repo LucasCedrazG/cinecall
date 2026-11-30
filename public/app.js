@@ -86,6 +86,14 @@ function sanitizeRoom(s) {
   return s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 40);
 }
+// Cada pessoa ganha uma cor fixa (pelo nome): avatar, nome no chat e etiqueta do vídeo
+const PERSON_COLORS = ['#7cc6fe', '#ff9f7f', '#b39dfc', '#6fe3b4', '#ff8fc4', '#ffc46b', '#9ad0ff', '#c6f07a'];
+function colorOf(name) {
+  let h = 0;
+  for (const ch of String(name || '').toLowerCase()) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return PERSON_COLORS[h % PERSON_COLORS.length];
+}
+
 function initials(name) {
   return name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 }
@@ -134,6 +142,29 @@ function joinFailed(res) {
   }
 }
 
+// Mostra quem já está na sala antes de entrar
+let roomPreviewTimer = null;
+async function updateRoomPreview() {
+  const room = sanitizeRoom($('#room').value);
+  const el = $('#room-preview');
+  if (!room || state.inCall || state.socket) { if (!room) el.textContent = ''; return; }
+  try {
+    const d = await (await fetch('/api/server/room/' + encodeURIComponent(room))).json();
+    if (sanitizeRoom($('#room').value) !== room || state.socket) return;
+    if (!d.exists) { el.textContent = 'Sala vazia: você cria e vira o dono.'; return; }
+    const names = d.names || [];
+    const who = names.length
+      ? (names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} e ${names.at(-1)}`) + (d.count > names.length ? ` e mais ${d.count - names.length}` : '')
+      : `${d.count} ${d.count === 1 ? 'pessoa' : 'pessoas'}`;
+    el.textContent = `Na sala agora: ${who}.` + (d.hasPassword ? ' Precisa de senha.' : '') + (d.waitingRoom ? ' O dono aprova quem entra.' : '');
+    if (d.hasPassword) $('#password-label .opt').textContent = 'essa sala pede senha';
+  } catch { el.textContent = ''; }
+}
+$('#room').addEventListener('input', () => { clearTimeout(roomPreviewTimer); roomPreviewTimer = setTimeout(updateRoomPreview, 350); });
+$('#random-room').addEventListener('click', updateRoomPreview);
+updateRoomPreview();
+setInterval(() => { if (!state.inCall && !document.hidden) updateRoomPreview(); }, 10000);
+
 $('#pv-mic').onclick = () => toggleMic();
 $('#pv-cam').onclick = () => toggleCam();
 
@@ -180,6 +211,7 @@ function updatePreview() {
   if (!track) v.srcObject = null;
   $('#preview-tile').classList.toggle('no-video', !state.media.cam);
   $('#preview-avatar').textContent = initials($('#name').value || '?');
+  $('#preview-tile').style.setProperty('--pc', colorOf($('#name').value || '?'));
 }
 $('#name').addEventListener('input', updatePreview);
 
@@ -204,6 +236,7 @@ async function joinCall(name, room, password) {
 function enterCallUI() {
   state.inCall = true;
   const room = state.room;
+  setTimeout(updateTitle, 0);
 
   $('#preview-video').srcObject = null;
   $('#settings-slot').append($('#device-settings')); // ajustes passam para a janela
@@ -254,6 +287,13 @@ function connectSocket() {
     updateCount();
   });
   socket.on('room-state', applyRoomState);
+  socket.on('admitted', ({ token }) => { state.admitToken = token; doJoin(); });
+  socket.on('entry-denied', () => joinFailed({ error: 'O dono da sala não aprovou a sua entrada.' }));
+  socket.on('pending', renderPending);
+  socket.on('poll', renderPoll);
+  socket.on('poll-new', ({ by, question }) => { addSystemMessage(`${by} criou uma enquete: ${question}`); playSound('message'); });
+  socket.on('typing', showTyping);
+  socket.on('subtitle', showSubtitle);
   socket.on('room-password', (pw) => { state.roomPassword = pw; renderPasswordField(); });
   socket.on('force-mute', ({ by }) => {
     if (state.micTrack?.enabled) toggleMic();
@@ -291,10 +331,16 @@ function connectSocket() {
 }
 
 function doJoin() {
-  const payload = { room: state.room, name: state.name, media: state.media, password: state.password, clientId: state.clientId };
+  const payload = { room: state.room, name: state.name, media: state.media, password: state.password, clientId: state.clientId, admitToken: state.admitToken };
   if (state.inCall && state.myId) payload.resume = state.myId; // reconexão: pede o mesmo lugar na sala
   state.socket.emit('join', payload, (res) => {
     clearTimeout(state.reconnectNotice);
+    if (res.waiting) { // sala de espera: aguarda o dono aprovar
+      $('#join-btn').textContent = 'Esperando o dono aprovar…';
+      $('#room-preview').textContent = 'Pedido enviado. Assim que o dono aprovar, você entra.';
+      return;
+    }
+    state.admitToken = '';
     if (res.error) {
       if (!state.inCall) return joinFailed(res);
       try { sessionStorage.setItem('cinecall-notice', res.error); } catch {}
@@ -324,14 +370,18 @@ function doJoin() {
     renderQueue(res.queue || []);
     state.stream = res.stream;
     renderStreamCard();
+    renderPoll(res.poll);
+    showSubtitle(res.subtitle);
   });
 }
 
-function applyRoomState({ owner, controlMode, hasPassword }) {
+function applyRoomState({ owner, controlMode, hasPassword, waitingRoom }) {
   const wasOwner = isOwner();
   state.owner = owner;
   state.controlMode = controlMode;
   state.hasPassword = hasPassword;
+  state.waitingRoom = !!waitingRoom;
+  $('#waiting-room').checked = state.waitingRoom;
   if (!wasOwner && isOwner() && state.peers.size > 0) toast('Agora você é o dono da sala.');
   renderTileState(state.localTile, 'Você', state.media);
   forEachPeer((p) => renderTileState(p.tile, p.name, p.media));
@@ -517,7 +567,9 @@ function removePeer(id) {
   if (!p) return;
   p.pc.close();
   unwatchLevel(p.id);
-  p.tile.remove();
+  const oldTile = p.tile;
+  oldTile.classList.add('leaving');
+  setTimeout(() => { oldTile.remove(); layout(); }, 250);
   p.audios.forEach((a) => a.remove());
   state.peers.delete(id);
   forEachPeer(applyVideoParams);
@@ -686,7 +738,72 @@ async function startFileShare(file) {
   state.socket?.emit('chat', `▶ Transmitindo o vídeo "${file.name}"`);
 }
 
+// Legenda (.srt ou .vtt): aparece no seu player e é enviada, fala por fala, para quem assiste
+const subs = { cues: [], last: '', timer: null, url: '' };
+const toSec = (t) => t.replace(',', '.').split(':').reduce((acc, n) => acc * 60 + Number(n), 0);
+function parseSubtitles(text) {
+  const cues = [];
+  for (const block of text.replace(/\r/g, '').replace(/^\uFEFF/, '').split(/\n{2,}/)) {
+    const lines = block.split('\n');
+    const i = lines.findIndex((l) => l.includes('-->'));
+    if (i < 0) continue;
+    const m = lines[i].match(/([\d:.,]+)\s*-->\s*([\d:.,]+)/);
+    if (!m) continue;
+    const txt = lines.slice(i + 1).join('\n').replace(/<[^>]+>/g, '').replace(/\{[^}]*\}/g, '').trim();
+    if (txt) cues.push({ start: toSec(m[1]), end: toSec(m[2]), text: txt });
+  }
+  return cues.sort((a, b) => a.start - b.start);
+}
+async function readTextFile(file) {
+  const buf = await file.arrayBuffer();
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch { return new TextDecoder('windows-1252').decode(buf); } // legendas brasileiras antigas costumam vir assim
+}
+async function loadSubtitles(file) {
+  if (state.shareKind !== 'file') return toast('Escolha o vídeo primeiro e depois a legenda.');
+  const cues = parseSubtitles(await readTextFile(file));
+  if (!cues.length) return toast('Não encontrei falas nesse arquivo. Use uma legenda .srt ou .vtt.');
+  clearSubtitles();
+  subs.cues = cues;
+  // no seu player, como trilha de legenda normal
+  const fmt = (t) => new Date(t * 1000).toISOString().slice(11, 23);
+  const vtt = 'WEBVTT\n\n' + cues.map((c) => `${fmt(c.start)} --> ${fmt(c.end)}\n${c.text}`).join('\n\n');
+  subs.url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
+  const track = document.createElement('track');
+  Object.assign(track, { kind: 'subtitles', label: 'Legenda', srclang: 'pt', src: subs.url, default: true });
+  $('#file-video').append(track);
+  track.addEventListener('load', () => { track.track.mode = 'showing'; });
+  // para quem assiste: manda a fala atual sempre que ela muda
+  subs.timer = setInterval(() => {
+    const t = $('#file-video').currentTime;
+    const cue = subs.cues.find((c) => t >= c.start && t <= c.end);
+    const text = cue ? cue.text : '';
+    if (text !== subs.last) { subs.last = text; state.socket?.emit('subtitle', text); }
+  }, 150);
+  $('#sub-status').hidden = false;
+  $('#sub-status').textContent = `Legenda: ${file.name} (${cues.length} falas). Todos veem junto com o vídeo.`;
+}
+function clearSubtitles() {
+  clearInterval(subs.timer);
+  if (subs.last) state.socket?.emit('subtitle', '');
+  subs.cues = [];
+  subs.last = '';
+  $('#file-video').querySelectorAll('track').forEach((t) => t.remove());
+  if (subs.url) URL.revokeObjectURL(subs.url);
+  subs.url = '';
+  $('#sub-status').hidden = true;
+}
+$('#sub-input').onchange = (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (f) loadSubtitles(f);
+};
+$('#sub-btn').addEventListener('click', (e) => {
+  if (state.shareKind !== 'file') { e.preventDefault(); toast('Escolha o vídeo primeiro e depois a legenda.'); }
+});
+
 function closeFilePlayer() {
+  clearSubtitles();
   const v = $('#file-video');
   v.pause();
   if (v.src) URL.revokeObjectURL(v.src);
@@ -906,8 +1023,10 @@ function makeTile(id, name, isLocal) {
     <video autoplay playsinline muted></video>
     <div class="avatar"></div>
     <div class="label"><span class="badges"></span><span class="name"></span></div>
+    <div class="sub-overlay" hidden></div>
     <div class="tile-actions">
       ${isLocal ? '' : '<button class="vol-btn" title="Volume desta pessoa"><svg class="i"><use href="#i-volume"/></svg></button>'}
+      ${isLocal || !pipSupported() ? '' : '<button class="pip-btn" title="Janela flutuante (continua vendo em outros apps)"><svg class="i"><use href="#i-pip"/></svg></button>'}
       <button class="fs" title="Tela cheia"><svg class="i"><use href="#i-expand"/></svg></button>
     </div>
     ${isLocal ? '' : `<div class="vol-pop" hidden>
@@ -915,6 +1034,10 @@ function makeTile(id, name, isLocal) {
       <label><span>Áudio da tela <b data-out="screen">100%</b></span><input type="range" min="0" max="100" value="100" data-kind="screen"></label>
     </div>`}`;
   $('.fs', tile).onclick = () => toggleFullscreen(tile);
+  $('.pip-btn', tile)?.addEventListener('click', () => togglePip($('video', tile)));
+  $('video', tile).setAttribute('autopictureinpicture', ''); // iPhone: vira janela flutuante ao sair do app
+  tile.classList.add('entering');
+  setTimeout(() => tile.classList.remove('entering'), 400);
   tile.ondblclick = (e) => { if (!e.target.closest('.vol-pop, .tile-actions')) $('.fs', tile).click(); };
   if (!isLocal) {
     const pop = $('.vol-pop', tile);
@@ -929,6 +1052,35 @@ function makeTile(id, name, isLocal) {
   }
   $('#grid').append(tile);
   return tile;
+}
+
+// Janela flutuante (picture-in-picture): o vídeo continua numa janelinha sobre outros apps
+function pipSupported() {
+  const v = document.createElement('video');
+  return !!(document.pictureInPictureEnabled || v.webkitSupportsPresentationMode?.('picture-in-picture'));
+}
+async function togglePip(v) {
+  try {
+    if (document.pictureInPictureElement) { await document.exitPictureInPicture(); if (document.pictureInPictureElement === v) return; }
+    if (v.requestPictureInPicture && document.pictureInPictureEnabled) await v.requestPictureInPicture();
+    else if (v.webkitSetPresentationMode) v.webkitSetPresentationMode(v.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture');
+  } catch { toast('O navegador não deixou abrir a janela flutuante agora.'); }
+}
+
+// Legenda vinda de quem transmite um vídeo do computador. Atrasa um pouco para acompanhar
+// a reserva de reprodução (~0,3 s) que o vídeo da tela tem em quem assiste.
+let subtitleTimer = null;
+function showSubtitle(sub) {
+  clearTimeout(subtitleTimer);
+  subtitleTimer = setTimeout(() => {
+    document.querySelectorAll('.tile .sub-overlay').forEach((el) => { el.hidden = true; el.textContent = ''; });
+    if (!sub || !sub.text) return;
+    const p = state.peers.get(sub.id);
+    const el = p && $('.sub-overlay', p.tile);
+    if (!el) return;
+    el.textContent = sub.text;
+    el.hidden = false;
+  }, 350);
 }
 
 // Tela cheia: no computador e no Android a tela inteira do bloco; no iPhone (que não permite isso)
@@ -965,6 +1117,7 @@ document.addEventListener('pointerdown', (e) => {
 
 function renderTileState(tile, name, media = {}) {
   if (!tile) return;
+  tile.style.setProperty('--pc', colorOf(name === 'Você' ? state.name : name));
   $('.name', tile).textContent = name;
   $('.avatar', tile).textContent = initials(name === 'Você' ? state.name : name);
   tile.classList.toggle('no-video', !media.cam && !media.sharing);
@@ -1007,6 +1160,7 @@ function addMessage({ id, name, text, ts }) {
   meta.className = 'meta';
   const b = document.createElement('b');
   b.textContent = id === state.myId ? 'Você' : name;
+  b.style.color = colorOf(name);
   meta.append(b, new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
   const body = document.createElement('div');
   body.className = 'body';
@@ -1014,6 +1168,8 @@ function addMessage({ id, name, text, ts }) {
   li.append(meta, body);
   pushMessage(li);
   const chatVisible = document.body.classList.contains('panel-open') && $('#tab-chat').classList.contains('active');
+  if (id !== state.myId) hideTyping(id);
+  if (document.hidden && id !== state.myId) { state.titleUnread = (state.titleUnread || 0) + 1; updateTitle(); }
   if (!chatVisible && id !== state.myId) {
     state.unread++;
     $('#unread').textContent = state.unread;
@@ -1035,6 +1191,32 @@ function pushMessage(li) {
 }
 function clearUnread() { state.unread = 0; $('#unread').hidden = true; $('#unread-dot').hidden = true; }
 
+// "Fulano está digitando…"
+const typers = new Map(); // id -> { name, timer }
+function showTyping({ id, name }) {
+  clearTimeout(typers.get(id)?.timer);
+  typers.set(id, { name, timer: setTimeout(() => hideTyping(id), 3500) });
+  renderTyping();
+}
+function hideTyping(id) {
+  clearTimeout(typers.get(id)?.timer);
+  typers.delete(id);
+  renderTyping();
+}
+function renderTyping() {
+  const names = [...typers.values()].map((t) => t.name);
+  $('#typing').hidden = !names.length;
+  $('#typing').textContent = names.length === 1 ? `${names[0]} está digitando…` : names.length ? `${names.slice(0, -1).join(', ')} e ${names.at(-1)} estão digitando…` : '';
+}
+$('#chat-input').addEventListener('input', () => { if ($('#chat-input').value.trim()) state.socket?.emit('typing'); });
+
+// Título da aba: "(2) sala · CineCall" quando chegam mensagens com a aba em segundo plano
+function updateTitle() {
+  const base = state.inCall ? `${state.room} · CineCall` : 'CineCall';
+  document.title = state.titleUnread ? `(${state.titleUnread}) ${base}` : base;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { state.titleUnread = 0; updateTitle(); } });
+
 $('#chat-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const text = $('#chat-input').value.trim();
@@ -1048,6 +1230,7 @@ function showTab(name) {
   document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + name));
   if (name === 'chat') clearUnread();
+  if (name === 'people') $('.tab-btn[data-tab=people]').classList.remove('attention');
 }
 document.querySelectorAll('.tab-btn').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
 $('#btn-panel').onclick = () => {
@@ -1206,7 +1389,9 @@ const suppress = (ms = 1500) => { yt.suppressUntil = performance.now() + ms; };
 function onRemoteYt({ state: st, action, by, from }) {
   if (from !== state.myId) {
     const verbs = { load: 'colocou um vídeo', play: 'deu play', pause: 'pausou', stop: 'encerrou o vídeo', next: 'passou para o próximo vídeo' };
-    if (verbs[action] && from) addSystemMessage(`${by} ${verbs[action]}`);
+    if (action === 'wait') addSystemMessage(`Esperando ${by} carregar o vídeo…`);
+    else if (action === 'resume') addSystemMessage('Todo mundo pronto, continuando.');
+    else if (verbs[action] && from) addSystemMessage(`${by} ${verbs[action]}`);
   }
   applyYtState(st);
 }
@@ -1253,7 +1438,7 @@ function syncPlayer(force) {
   }
   if (Math.abs(pl.getCurrentTime() - target) > (force ? 0.75 : 2)) pl.seekTo(target, true);
   if (s.playing && st !== YT_PLAYING && st !== YT_BUFFERING) pl.playVideo();
-  if (!s.playing && (st === YT_PLAYING || st === YT_BUFFERING)) pl.pauseVideo();
+  if (!s.playing && (st === YT_PLAYING || st === YT_BUFFERING) && !yt.reportedBuffering) pl.pauseVideo(); // quem está carregando continua carregando
   checkYtBlocked();
 }
 
@@ -1286,6 +1471,24 @@ function onYtStateChange({ data: st }) {
   if (!s) return;
   const prevStable = yt.lastStable;
   if (st !== YT_BUFFERING) yt.lastStable = st;
+
+  // Travou para carregar por mais de 1 s com o vídeo rodando: pede para a sala esperar
+  if (st === YT_BUFFERING && s.playing && !yt.reportedBuffering) {
+    clearTimeout(yt.bufferTimer);
+    yt.bufferTimer = setTimeout(() => {
+      if (yt.player.getPlayerState() === YT_BUFFERING && yt.shared?.playing) {
+        yt.reportedBuffering = yt.shared.seq;
+        state.socket?.emit('yt-buffer', { seq: yt.shared.seq, on: true });
+      }
+    }, 1000);
+  } else if (st !== YT_BUFFERING) {
+    clearTimeout(yt.bufferTimer);
+    if (yt.reportedBuffering) {
+      state.socket?.emit('yt-buffer', { seq: yt.reportedBuffering, on: false });
+      yt.reportedBuffering = null;
+      if (st === YT_PLAYING && s.waiting) { suppress(); yt.player.pauseVideo(); return; } // pronto: volta junto com os outros
+    }
+  }
 
   if (performance.now() < yt.suppressUntil) {
     if (st === YT_PLAYING && !s.playing) yt.player.pauseVideo(); // seekTo pode dar play sozinho
@@ -1436,6 +1639,7 @@ function renderPeople() {
     const av = document.createElement('span');
     av.className = 'p-avatar';
     av.textContent = initials(person.name);
+    av.style.background = colorOf(person.name);
     const nm = document.createElement('span');
     nm.className = 'p-name';
     nm.textContent = person.name + (person.me ? ' (você)' : '');
@@ -1469,11 +1673,46 @@ function renderPeople() {
     ul.append(li);
   }
   $('#owner-tools').hidden = !isOwner();
+  $('#pending-box').hidden = !(state.pending || []).length || !isOwner();
   $('#control-mode').value = state.controlMode;
   renderPasswordField();
   const owner = state.owner && nameOf(state.owner);
   $('#not-owner-note').textContent = isOwner() ? '' : owner ? `${owner} é o dono da sala.${state.controlMode === 'owner' ? ' Só essa pessoa controla os vídeos agora.' : ''}` : '';
 }
+function renderPending(list = []) {
+  state.pending = list;
+  $('#pending-box').hidden = !list.length || !isOwner();
+  const ul = $('#pending-list');
+  ul.innerHTML = '';
+  for (const p of list) {
+    const li = document.createElement('li');
+    const nm = document.createElement('span');
+    nm.textContent = p.name;
+    const ok = document.createElement('button');
+    ok.className = 'primary small-btn';
+    ok.textContent = 'Aceitar';
+    ok.onclick = () => admin('admit', p.id);
+    const no = document.createElement('button');
+    no.className = 'text-btn small-btn danger-text';
+    no.textContent = 'Recusar';
+    no.onclick = () => admin('deny', p.id);
+    li.append(nm, no, ok);
+    ul.append(li);
+  }
+  const fresh = list.filter((p) => !state.knownPending?.has(p.id));
+  state.knownPending = new Set(list.map((p) => p.id));
+  if (fresh.length && isOwner()) {
+    playSound('join');
+    toast(`${fresh.map((p) => p.name).join(', ')} quer entrar na sala. Aprove na aba Pessoas.`, 6000);
+    $('.tab-btn[data-tab=people]').classList.add('attention');
+  }
+  if (!list.length) $('.tab-btn[data-tab=people]').classList.remove('attention');
+}
+$('#waiting-room').onchange = (e) => {
+  admin('waiting', null, e.target.checked);
+  toast(e.target.checked ? 'Sala de espera ligada: você aprova quem entra.' : 'Sala de espera desligada: entra quem tiver o link (e a senha, se houver).');
+};
+
 function admin(action, target, value) { state.socket?.emit('admin', { action, target, value }); }
 function confirmAction(text) { return window.confirm(text); }
 $('#control-mode').onchange = (e) => admin('control', null, e.target.value);
@@ -1514,6 +1753,87 @@ function toastOnce(msg) {
   lastToast = { msg, at: now };
   toast(msg);
 }
+
+/* ---------------- enquete ---------------- */
+function renderPoll(poll) {
+  state.poll = poll;
+  const box = $('#poll');
+  box.hidden = !poll;
+  if (!poll) return;
+  box.innerHTML = '';
+  const head = document.createElement('div');
+  head.className = 'poll-head';
+  const q = document.createElement('p');
+  q.className = 'poll-q';
+  q.textContent = poll.question;
+  const meta = document.createElement('p');
+  meta.className = 'poll-meta';
+  meta.textContent = `Enquete de ${poll.by} · ${poll.total} ${poll.total === 1 ? 'voto' : 'votos'}${poll.closed ? ' · encerrada' : ''}`;
+  head.append(q, meta);
+  box.append(head);
+  const max = Math.max(1, ...poll.options.map((o) => o.count));
+  poll.options.forEach((o, i) => {
+    const b = document.createElement('button');
+    b.className = 'poll-opt-btn' + (poll.mine === i ? ' mine' : '') + (poll.closed && o.count === max && o.count > 0 ? ' winner' : '');
+    b.disabled = poll.closed;
+    b.style.setProperty('--pct', poll.total ? Math.round((o.count / poll.total) * 100) + '%' : '0%');
+    const t = document.createElement('span');
+    t.textContent = o.text;
+    const c = document.createElement('b');
+    c.textContent = o.count;
+    b.append(t, c);
+    b.onclick = () => state.socket?.emit('poll-vote', { id: poll.id, option: i });
+    box.append(b);
+  });
+  if (poll.byId === state.myId || isOwner()) {
+    const act = document.createElement('button');
+    act.className = 'text-btn small-btn';
+    act.textContent = poll.closed ? 'Tirar a enquete' : 'Encerrar votação';
+    act.onclick = () => state.socket?.emit('poll-close', { id: poll.id, remove: poll.closed });
+    box.append(act);
+  }
+}
+$('#poll-new-btn').onclick = () => {
+  $('#poll-form').hidden = !$('#poll-form').hidden;
+  if (!$('#poll-form').hidden) $('#poll-question').focus();
+};
+$('#poll-cancel').onclick = () => { $('#poll-form').hidden = true; };
+$('#poll-add-opt').onclick = () => {
+  const n = document.querySelectorAll('#poll-options .poll-opt').length;
+  if (n >= 6) return toast('No máximo 6 opções.');
+  const inp = document.createElement('input');
+  inp.className = 'poll-opt';
+  inp.maxLength = 60;
+  inp.placeholder = `Opção ${n + 1} (opcional)`;
+  $('#poll-options').append(inp);
+  inp.focus();
+};
+$('#poll-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const options = [...document.querySelectorAll('#poll-options .poll-opt')].map((i) => i.value.trim()).filter(Boolean);
+  if (options.length < 2) return toast('Coloque pelo menos 2 opções.');
+  state.socket?.emit('poll-create', { question: $('#poll-question').value, options });
+  $('#poll-form').reset();
+  $('#poll-form').hidden = true;
+});
+
+/* ---------------- modo cinema ---------------- */
+// Com algo no palco (tela, vídeo ou YouTube), as barras somem depois de uns segundos parado
+let idleTimer = null;
+function wake() {
+  document.body.classList.remove('idle');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(goIdle, 3500);
+}
+function goIdle() {
+  const busy = !state.inCall || !document.body.classList.contains('has-stage') || !$('#settings-modal').hidden
+    || !$('#react-tray').hidden || !$('#poll-form').hidden || document.querySelector('.tile.vol-open')
+    || document.activeElement?.matches('input, textarea, select');
+  if (busy) return wake();
+  document.body.classList.add('idle');
+}
+['pointermove', 'pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) => document.addEventListener(ev, wake, { passive: true }));
+wake();
 
 /* ---------------- reações ---------------- */
 const EMOJIS = ['😂', '😮', '😍', '🔥', '👏', '😱'];

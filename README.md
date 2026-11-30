@@ -16,12 +16,21 @@ Site de chamada em grupo para assistir junto.
 - **Compartilhar tela:** jogos, sites, apps (com áudio no Chrome e no Edge)
 - **Netflix, Prime Video, Disney+, Max e Globoplay:** pela extensão CineCall Sync (veja abaixo)
 - **Reações:** botão Reagir ou teclas 1 a 6. Os emojis sobem na tela de todo mundo
+- **Legendas no vídeo do computador:** depois de escolher o vídeo, "Adicionar legenda" (.srt ou .vtt). Todo mundo vê a legenda junto com o vídeo
+- **Esperar quem está carregando (YouTube):** se o vídeo de alguém travar para carregar, pausa para todos e continua junto quando a pessoa estiver pronta (no máximo 12 segundos de espera)
+- **Modo cinema:** com algo no palco (tela, vídeo ou YouTube), as barras e as miniaturas somem depois de uns segundos sem mexer e voltam ao mexer o mouse ou tocar na tela
+- **Janela flutuante:** o botão de janela no vídeo de alguém abre o vídeo numa janelinha que fica por cima de outros apps (no iPhone também ao sair do navegador)
+- **Enquete:** botão de gráfico ao lado do campo do chat. Uma enquete por vez, com até 6 opções; quem criou (ou o dono) encerra
 
 **Sala**
 - **Dono da sala:** quem cria a sala é o dono (coroa no nome). Na aba "Pessoas" ele pode silenciar, remover alguém (a pessoa não consegue voltar enquanto a sala estiver aberta) e passar o posto. Se o dono sair, o posto passa para quem está há mais tempo na sala
 - **Quem controla os vídeos:** "Todo mundo" ou "Só eu" (o dono)
 - **Senha:** opcional, definida ao criar a sala ou depois, pelo dono, na aba "Pessoas". O link da sala não leva a senha: passe a senha para os seus amigos à parte
+- **Sala de espera:** o dono liga "Aprovar quem entra" na aba Pessoas; quem chega pede para entrar e o dono aceita ou recusa
+- **Prévia na entrada:** ao digitar o nome da sala, aparece quem já está nela (sem os nomes, se a sala tiver senha)
 - **Sons de aviso** quando alguém entra, sai ou manda mensagem (dá para desligar nos Ajustes)
+- **Aviso na aba:** com o site em segundo plano, o título da aba mostra quantas mensagens novas chegaram
+- **"Fulano está digitando…"** no chat, e cada pessoa com a sua cor no avatar, no nome e no vídeo
 - **Atalhos:** M (microfone), V (câmera), S (compartilhar tela), C (chat), 1 a 6 (reações)
 
 ## Rodar no seu computador
@@ -50,6 +59,10 @@ A cada `git push` no GitHub, a Vercel publica a versão nova sozinha.
 - O site (pasta `public`) é servido como arquivos estáticos; o servidor roda como uma função em `/api/server`.
 - A conexão com o servidor cai a cada ~5 minutos (limite das funções da Vercel). O site reconecta sozinho e devolve o seu lugar na sala; a chamada de vídeo continua, porque ela vai direto entre os navegadores.
 - A Vercel pode atender pessoas por cópias diferentes do servidor. Se isso acontecer, quem está na mesma sala pode não se encontrar, ou a fila/o dono da sala podem "zerar". Se isso começar a atrapalhar, a alternativa é hospedar no [Render](https://render.com) (*Web Service*, build `npm install`, start `npm start`), que mantém um servidor só.
+
+## Render: site sempre acordado
+
+No plano grátis do Render, o site "dorme" depois de 15 minutos sem visitas e leva cerca de 1 minuto para acordar. Quando roda no Render, o próprio servidor faz uma visita a si mesmo a cada 10 minutos para não dormir. Um serviço ligado o mês inteiro usa cerca de 730 das 750 horas grátis mensais do Render. Para desligar isso, crie a variável de ambiente `KEEP_AWAKE=off`.
 
 ## Usar com amigos sem publicar (túnel)
 

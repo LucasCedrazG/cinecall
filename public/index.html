@@ -32,6 +32,9 @@
       <symbol id="i-next" viewBox="0 0 24 24"><path d="m5 4 10 8-10 8V4zM19 5v14"/></symbol>
       <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
       <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.9 4.2A9.8 9.8 0 0 1 12 4c6.5 0 10 7 10 7a17.6 17.6 0 0 1-2.2 3.2M6.6 6.6A17.4 17.4 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/></symbol>
+      <symbol id="i-pip" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-poll" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+      <symbol id="i-cc" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M10 10.5a2.5 2.5 0 1 0 0 3M17 10.5a2.5 2.5 0 1 0 0 3"/></symbol>
       <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5Z" fill="currentColor" stroke="none"/></symbol>
     </defs>
   </svg>
@@ -103,6 +106,7 @@
               <input id="room" name="room" required maxlength="40" placeholder="sessao-de-sabado">
               <button type="button" id="random-room" class="text-btn">Sortear</button>
             </div>
+            <span id="room-preview" class="room-preview" aria-live="polite"></span>
           </label>
           <label id="password-label">Senha da sala <span class="opt">opcional</span>
             <input id="password" name="password" type="password" maxlength="50" autocomplete="off" placeholder="Deixe vazio para sala aberta">
@@ -150,9 +154,27 @@
         </div>
 
         <div id="tab-chat" class="tab active">
+          <div id="poll" class="poll" hidden></div>
+          <form id="poll-form" class="poll-form" hidden>
+            <p class="poll-form-title">Nova enquete</p>
+            <input id="poll-question" maxlength="120" placeholder="Pergunta, ex.: O que vamos assistir?" required>
+            <div id="poll-options">
+              <input class="poll-opt" maxlength="60" placeholder="Opção 1" required>
+              <input class="poll-opt" maxlength="60" placeholder="Opção 2" required>
+              <input class="poll-opt" maxlength="60" placeholder="Opção 3 (opcional)">
+            </div>
+            <div class="poll-form-actions">
+              <button type="button" id="poll-add-opt" class="text-btn small-btn">Mais uma opção</button>
+              <span class="spacer"></span>
+              <button type="button" id="poll-cancel" class="text-btn small-btn">Cancelar</button>
+              <button class="primary small-btn">Criar enquete</button>
+            </div>
+          </form>
           <ul id="messages" class="messages"></ul>
+          <p id="typing" class="typing" hidden></p>
           <form id="chat-form" class="inline-form">
-            <input id="chat-input" placeholder="Escreva uma mensagem" maxlength="500" autocomplete="off">
+            <button type="button" id="poll-new-btn" class="icon-btn" title="Criar enquete"><svg class="i"><use href="#i-poll"/></svg></button>
+            <input id="chat-input" placeholder="Mensagem" maxlength="500" autocomplete="off">
             <button class="primary">Enviar</button>
           </form>
         </div>
@@ -182,9 +204,15 @@
           <section class="watch-section">
             <h3>Vídeo do seu computador</h3>
             <p class="muted">Escolha um arquivo de vídeo (MP4, WebM). Ele é transmitido para a sala com som, e você controla o play.</p>
-            <label class="text-btn file-btn"><svg class="i"><use href="#i-film"/></svg> Escolher vídeo
-              <input id="file-input" type="file" accept="video/*" hidden>
-            </label>
+            <div class="file-actions">
+              <label class="text-btn file-btn"><svg class="i"><use href="#i-film"/></svg> Escolher vídeo
+                <input id="file-input" type="file" accept="video/*" hidden>
+              </label>
+              <label class="text-btn file-btn" id="sub-btn"><svg class="i"><use href="#i-cc"/></svg> Adicionar legenda
+                <input id="sub-input" type="file" accept=".srt,.vtt,text/vtt" hidden>
+              </label>
+            </div>
+            <p id="sub-status" class="muted small" hidden></p>
           </section>
 
           <section class="watch-section">
@@ -196,9 +224,14 @@
         </div>
 
         <div id="tab-people" class="tab">
+          <section id="pending-box" class="pending-box" hidden>
+            <p class="pending-title">Pedindo para entrar</p>
+            <ul id="pending-list" class="pending-list"></ul>
+          </section>
           <ul id="people" class="people"></ul>
           <section id="owner-tools" class="watch-section" hidden>
             <h3>Você é o dono da sala</h3>
+            <label class="check owner-check"><input type="checkbox" id="waiting-room"> Aprovar quem entra (sala de espera)</label>
             <label class="field">Quem controla os vídeos
               <select id="control-mode">
                 <option value="all">Todo mundo</option>

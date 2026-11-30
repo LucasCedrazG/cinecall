@@ -417,6 +417,71 @@ kbd { font-family: var(--texto); font-size: 12px; font-weight: 600; background: 
 .yt-wrap .unlock-btn { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; }
 .unlock-btn.floating { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 45; }
 
+/* Prévia da sala na entrada */
+.room-preview { display: block; margin-top: 8px; font-size: 13px; font-weight: 500; color: #6b6553; min-height: 1em; }
+
+/* Cor de cada pessoa */
+.tile .avatar { background: var(--pc, var(--poltrona-2)); color: var(--plateia); }
+.tile .label { box-shadow: inset 3px 0 0 var(--pc, transparent); }
+.people .p-avatar { color: var(--plateia); }
+
+/* Entrada e saída dos quadrinhos */
+.tile.entering { animation: tileIn .35s cubic-bezier(.2, .7, .3, 1); }
+.tile.leaving { animation: tileOut .25s ease-in forwards; pointer-events: none; }
+@keyframes tileIn { from { opacity: 0; transform: scale(.94); } }
+@keyframes tileOut { to { opacity: 0; transform: scale(.94); } }
+.stage .tile { animation: tileIn .35s cubic-bezier(.2, .7, .3, 1); }
+
+/* Legenda sobre o vídeo */
+.sub-overlay {
+  position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); max-width: 88%;
+  background: rgba(0, 0, 0, .78); color: #fff; padding: 6px 14px; border-radius: 8px;
+  font-size: clamp(15px, 2.2vw, 24px); font-weight: 500; line-height: 1.35; text-align: center; white-space: pre-line;
+  pointer-events: none; z-index: 2;
+}
+.file-wrap video::cue { font-family: var(--texto); background: rgba(0, 0, 0, .78); }
+.file-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Enquete */
+.poll { background: var(--poltrona); border-radius: var(--r-campo); padding: 12px; display: flex; flex-direction: column; gap: 8px; flex: none; }
+.poll-q { margin: 0; font-weight: 600; }
+.poll-meta { margin: 2px 0 0; font-size: 12px; color: var(--apagado); }
+.poll-opt-btn {
+  position: relative; overflow: hidden; display: flex; justify-content: space-between; gap: 10px;
+  padding: 9px 12px; border-radius: 10px; background: var(--plateia-funda); text-align: left; font-size: 14px;
+  border: 1px solid var(--linha);
+}
+.poll-opt-btn::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--pct, 0%); background: rgba(245, 200, 76, .16); transition: width .3s; }
+.poll-opt-btn > * { position: relative; }
+.poll-opt-btn.mine { border-color: var(--projetor); }
+.poll-opt-btn.winner { border-color: var(--projetor); }
+.poll-opt-btn.winner::before { background: rgba(245, 200, 76, .3); }
+.poll-opt-btn:disabled { cursor: default; opacity: 1; }
+.poll .text-btn { align-self: flex-start; }
+.poll-form { background: var(--poltrona); border-radius: var(--r-campo); padding: 12px; display: flex; flex-direction: column; gap: 8px; flex: none; }
+.poll-form-title { margin: 0; font-weight: 600; }
+#poll-options { display: flex; flex-direction: column; gap: 6px; }
+.poll-form-actions { display: flex; gap: 6px; align-items: center; }
+.spacer { flex: 1; }
+.typing { margin: -6px 0 0; font-size: 12px; color: var(--apagado); font-style: italic; }
+
+/* Sala de espera */
+.pending-box { background: var(--poltrona); border: 1px solid var(--projetor); border-radius: var(--r-campo); padding: 12px; }
+.pending-title { margin: 0 0 8px; font-weight: 600; color: var(--projetor); }
+.pending-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pending-list li { display: flex; align-items: center; gap: 8px; }
+.pending-list li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-btn.attention { color: var(--projetor); }
+.tab-btn.attention::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--projetor); margin-left: 6px; vertical-align: middle; }
+.owner-check { margin-top: 0; }
+
+/* Modo cinema: com algo no palco e ninguém mexendo, as barras somem (continuam no lugar, só invisíveis) */
+.topbar, .controls { transition: opacity .35s; }
+body.idle.has-stage .topbar, body.idle.has-stage .controls { opacity: 0; }
+body.idle.has-stage .call { cursor: none; }
+body.idle.has-stage .grid { display: none; }
+body.idle.has-stage .tile-actions { opacity: 0 !important; }
+
 /* Diagnóstico */
 .diag { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--linha); }
 .diag-list { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
@@ -439,7 +504,11 @@ kbd { font-family: var(--texto); font-size: 12px; font-weight: 600; background: 
   .ctrl { min-width: 54px; }
   .ctrl .lbl { display: none; }
   .round { width: 46px; height: 46px; }
-  .panel { position: fixed; inset: 0 0 76px 0; width: auto; z-index: 20; border: 0; }
+  /* chat e abas abrem como uma gaveta embaixo, deixando o vídeo visível em cima */
+  .panel { position: fixed; left: 0; right: 0; bottom: 68px; top: auto; height: 58dvh; width: auto; z-index: 20;
+    border: 0; border-top: 1px solid var(--linha); border-radius: 18px 18px 0 0; box-shadow: 0 -16px 40px rgba(5, 6, 25, .5); }
+  .panel-open .panel { animation: gaveta .25s ease-out; }
+  @keyframes gaveta { from { transform: translateY(30px); opacity: 0; } }
   .grid { --cols: 1 !important; }
   .grid[data-count="3"], .grid[data-count="4"], .grid[data-count="5"], .grid[data-count="6"] { --cols: 2 !important; }
   .has-stage .stage { flex-direction: column; }
@@ -490,6 +559,8 @@ kbd { font-family: var(--texto); font-size: 12px; font-weight: 600; background: 
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
+  .tile.entering, .stage .tile, .panel-open .panel { animation: none !important; }
+  .tile.leaving { animation: none !important; opacity: 0; }
   .reaction { animation: sumir 2.5s forwards; }
   @keyframes sumir { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 }
