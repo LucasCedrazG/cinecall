@@ -1,37 +1,47 @@
 # CineCall
 
-Site de chamada em grupo para assistir junto.
+**Chamada em grupo para assistir junto:** voz, vídeo, tela compartilhada e vídeos sincronizados, direto no navegador, sem instalar nada.
+
+🔗 **Acesse:** [cinecall.onrender.com](https://cinecall.onrender.com)
+
+![Sala do CineCall com um filme compartilhado, enquete e chat](docs/chamada.png)
+
+<p align="center">
+  <img src="docs/entrada.png" alt="Tela de entrada com prévia da câmera" width="62%">
+  &nbsp;
+  <img src="docs/celular.png" alt="CineCall no celular" width="22%">
+</p>
+
+## O que dá para fazer
 
 **Chamada**
-- Voz e vídeo, até 6 pessoas por sala
-- Tela de prévia antes de entrar, para conferir câmera e microfone
-- Ajustes (botão Ajustes): câmera, microfone, saída de áudio, qualidade (480p/720p/1080p) e prioridade do compartilhamento (fluidez ou nitidez)
-- Volume por pessoa: passe o mouse no vídeo de alguém e clique no alto-falante. A voz e o áudio da tela têm volumes separados
-- Indicador de fala: a borda do vídeo acende quando a pessoa fala
-- Chat da sala
+- Voz e vídeo entre até 6 pessoas, direto entre os navegadores (WebRTC)
+- Prévia de câmera e microfone antes de entrar; escolha de dispositivos e qualidade (480p a 1080p)
+- Volume por pessoa (voz e áudio da tela separados) e indicador de quem está falando
+- Reconexão automática sem derrubar a chamada
 
-**Assistir junto (aba "Assistir")**
-- **YouTube com fila:** "Exibir agora" troca o vídeo; "Pôr na fila" adiciona à lista. Quando um vídeo termina, o próximo começa para todos
-- **Vídeo do computador:** escolha um arquivo (MP4 ou WebM) e ele é transmitido para a sala com som. Você controla o play
-- **Compartilhar tela:** jogos, sites, apps (com áudio no Chrome e no Edge)
-- **Netflix, Prime Video, Disney+, Max e Globoplay:** pela extensão CineCall Sync (veja abaixo)
-- **Reações:** botão Reagir ou teclas 1 a 6. Os emojis sobem na tela de todo mundo
-- **Legendas no vídeo do computador:** depois de escolher o vídeo, "Adicionar legenda" (.srt ou .vtt). Todo mundo vê a legenda junto com o vídeo
-- **Esperar quem está carregando (YouTube):** se o vídeo de alguém travar para carregar, pausa para todos e continua junto quando a pessoa estiver pronta (no máximo 12 segundos de espera)
-- **Modo cinema:** com algo no palco (tela, vídeo ou YouTube), as barras e as miniaturas somem depois de uns segundos sem mexer e voltam ao mexer o mouse ou tocar na tela
-- **Janela flutuante:** o botão de janela no vídeo de alguém abre o vídeo numa janelinha que fica por cima de outros apps (no iPhone também ao sair do navegador)
-- **Enquete:** botão de gráfico ao lado do campo do chat. Uma enquete por vez, com até 6 opções; quem criou (ou o dono) encerra
+**Assistir junto**
+- Compartilhamento de tela com áudio, em modo fluidez (720p), máxima qualidade (1080p) ou nitidez (texto)
+- YouTube sincronizado com fila; se alguém travar para carregar, todos esperam
+- Vídeo do computador transmitido para a sala, com legendas .srt/.vtt
+- Extensão para Chrome/Edge que sincroniza Netflix, Prime Video, Disney+, Max e Globoplay, com cada pessoa na própria conta
+- Modo cinema, tela cheia, janela flutuante (picture-in-picture) e reações com emojis
 
 **Sala**
-- **Dono da sala:** quem cria a sala é o dono (coroa no nome). Na aba "Pessoas" ele pode silenciar, remover alguém (a pessoa não consegue voltar enquanto a sala estiver aberta) e passar o posto. Se o dono sair, o posto passa para quem está há mais tempo na sala
-- **Quem controla os vídeos:** "Todo mundo" ou "Só eu" (o dono)
-- **Senha:** opcional, definida ao criar a sala ou depois, pelo dono, na aba "Pessoas". O link da sala não leva a senha: passe a senha para os seus amigos à parte
-- **Sala de espera:** o dono liga "Aprovar quem entra" na aba Pessoas; quem chega pede para entrar e o dono aceita ou recusa
-- **Prévia na entrada:** ao digitar o nome da sala, aparece quem já está nela (sem os nomes, se a sala tiver senha)
-- **Sons de aviso** quando alguém entra, sai ou manda mensagem (dá para desligar nos Ajustes)
-- **Aviso na aba:** com o site em segundo plano, o título da aba mostra quantas mensagens novas chegaram
-- **"Fulano está digitando…"** no chat, e cada pessoa com a sua cor no avatar, no nome e no vídeo
-- **Atalhos:** M (microfone), V (câmera), S (compartilhar tela), C (chat), 1 a 6 (reações)
+- Dono da sala: silenciar, remover, passar o posto, decidir quem controla os vídeos
+- Senha opcional e sala de espera com aprovação do dono
+- Chat com enquetes e "está digitando…", sons de aviso e atalhos de teclado
+- Funciona no celular: layout próprio em pé e deitado, chat em gaveta
+
+## Como funciona
+
+| Parte | Tecnologia |
+|---|---|
+| Chamada e tela | WebRTC em malha (cada navegador conecta direto com os outros), com *perfect negotiation*, H.264 e controle de banda por pessoa |
+| Servidor | Node.js + Express + Socket.IO: só faz a "apresentação" entre os navegadores (sinalização), o chat e o estado da sala; o vídeo não passa por ele |
+| Site | HTML, CSS e JavaScript puros, sem framework |
+| Extensão | Chrome Manifest V3, sincroniza o player de cada serviço de streaming pela sala |
+| Hospedagem | Render (também roda na Vercel) |
 
 ## Rodar no seu computador
 
@@ -43,6 +53,14 @@ npm start
 ```
 
 Abra **http://localhost:3000**.
+
+## Publicar no Render (recomendado)
+
+1. Entre em [render.com](https://render.com) com o GitHub.
+2. **New → Web Service**, escolha este repositório.
+3. Build: `npm install` · Start: `npm start` · Plano: Free.
+
+A cada `git push`, o Render publica a versão nova.
 
 ## Publicar na Vercel
 
@@ -119,6 +137,12 @@ Outras variáveis: `PORT` (padrão 3000), `MAX_PER_ROOM` (padrão 6).
 - Alguns vídeos do YouTube bloqueiam a exibição fora do YouTube.
 - A chamada é em malha: acima de ~6 pessoas, ou com internet fraca, pesa.
 
+## Segurança e privacidade
+
+- Nenhum vídeo, áudio ou mensagem é gravado. A chamada vai direto entre os navegadores; o servidor guarda o estado das salas só na memória, enquanto elas estão abertas.
+- Todo texto vindo dos usuários é exibido como texto (sem risco de injeção de código), o chat tem limite contra spam e o servidor envia cabeçalhos básicos de segurança.
+- Limitações conhecidas: o nome da sala funciona como "link de convite" (use senha ou sala de espera para salas privadas); remover alguém bloqueia aquele navegador, mas a pessoa pode voltar limpando os dados do navegador se a sala não tiver senha.
+
 ## Estrutura
 
 ```
@@ -130,3 +154,9 @@ public/             o site (index.html, app.js, style.css, fontes e bibliotecas)
 extension/          código da extensão CineCall Sync
 public/cinecall-extensao.zip   a extensão pronta para baixar pelo site
 ```
+
+## Licença
+
+[MIT](LICENSE): pode usar, estudar e modificar.
+
+Feito por [Lucas Cedraz](https://github.com/LucasCedrazG), com desenvolvimento assistido por IA (Claude).

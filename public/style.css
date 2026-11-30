@@ -211,6 +211,7 @@ input:focus, select:focus { border-color: var(--projetor); }
 .grid[data-count="5"], .grid[data-count="6"], .grid[data-count="7"] { --cols: 3; }
 .has-stage .grid { flex: 0 0 150px; display: flex; overflow-x: auto; }
 .has-stage .grid > * { flex: 0 0 230px; }
+.has-stage .grid .tile .avatar { width: 56px; height: 56px; font-size: 24px; }
 
 /* Telas de vídeo */
 .tile {

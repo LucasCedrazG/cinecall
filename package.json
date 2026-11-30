@@ -12,5 +12,12 @@
   "dependencies": {
     "express": "^4.21.2",
     "socket.io": "^4.8.1"
-  }
+  },
+  "homepage": "https://cinecall.onrender.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LucasCedrazG/cinecall"
+  },
+  "license": "MIT",
+  "author": "Lucas Cedraz"
 }
