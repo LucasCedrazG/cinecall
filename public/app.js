@@ -16,8 +16,12 @@ const QUALITY = {
 };
 // budget = banda total de envio dividida entre as pessoas (na chamada em malha, cada uma recebe uma cópia)
 const SHARE_MODE = {
-  motion: { hint: 'motion', fps: 30, budget: 10_000_000, min: 2_500_000, max: 6_000_000, degradation: 'balanced' },
-  detail: { hint: 'detail', fps: 15, budget: 6_000_000, min: 1_500_000, max: 4_000_000, degradation: 'maintain-resolution' },
+  // filme/jogo: 720p a 30 qps, leve de comprimir e de enviar (padrão)
+  motion: { hint: 'motion', w: 1280, h: 720, fps: 30, budget: 8_000_000, min: 2_000_000, max: 4_000_000, degradation: 'balanced' },
+  // máxima qualidade: 1080p, precisa de internet e PC melhores
+  hd: { hint: 'motion', w: 1920, h: 1080, fps: 30, budget: 10_000_000, min: 2_500_000, max: 6_000_000, degradation: 'balanced' },
+  // texto/apresentação: nitidez acima de tudo, poucos quadros
+  detail: { hint: 'detail', w: 1920, h: 1080, fps: 15, budget: 6_000_000, min: 1_500_000, max: 4_000_000, degradation: 'maintain-resolution' },
 };
 const shareBitrate = (m) => Math.round(Math.min(m.max, Math.max(m.min, m.budget / Math.max(1, state.peers.size))));
 
@@ -275,6 +279,7 @@ function connectSocket() {
     if (!p) return;
     p.media = media;
     renderTileState(p.tile, p.name, media);
+    setPlayoutBuffer(p);
     renderPeople();
     layout();
   });
@@ -469,6 +474,7 @@ async function processSignal(p, { description, candidate }) {
 
 function attachRemoteTrack(p, track, stream) {
   if (track.kind === 'video') {
+    setTimeout(() => setPlayoutBuffer(p), 0);
     const v = $('video', p.tile);
     v.srcObject = new MediaStream([track]);
     v.play().catch(() => {});
@@ -485,6 +491,7 @@ function attachRemoteTrack(p, track, stream) {
     p.audios.set(track.id, a);
     a.play().catch(needAudioUnlock);
     if (kind === 'voice') watchLevel(p.id, track, () => p.tile);
+    else setPlayoutBuffer(p);
   }
   if (stream && !stream._cinecallWatched) {
     stream._cinecallWatched = true;
@@ -622,7 +629,7 @@ async function toggleShare() {
   let s;
   try {
     s = await navigator.mediaDevices.getDisplayMedia({
-      video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: mode.fps, max: 30 } },
+      video: { width: { ideal: mode.w, max: mode.w }, height: { ideal: mode.h, max: mode.h }, frameRate: { ideal: mode.fps, max: 30 } },
       // áudio de filme/música: sem os filtros de voz (eles cortam e abafam o som)
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       systemAudio: 'include',
@@ -712,12 +719,28 @@ function setShareMode(mode) {
   if (v) {
     const m = SHARE_MODE[mode];
     v.contentHint = m.hint;
-    v.applyConstraints({ frameRate: { ideal: m.fps, max: 30 } }).catch(() => {});
+    v.applyConstraints({ width: { ideal: m.w, max: m.w }, height: { ideal: m.h, max: m.h }, frameRate: { ideal: m.fps, max: 30 } }).catch(() => {});
     forEachPeer(applyVideoParams);
   }
 }
 
 // Limita a banda e define a prioridade (fluidez x nitidez) do vídeo enviado a cada pessoa
+// Quando alguém compartilha tela/vídeo, quem assiste guarda ~0,3 s antes de exibir: pequenas
+// oscilações da internet deixam de virar travadas. Imagem e áudio da tela atrasam igual (ficam
+// sincronizados); a voz continua sem atraso. Sem compartilhamento, volta ao normal (tempo real).
+function setPlayoutBuffer(p) {
+  const target = p.media?.sharing ? 300 : null;
+  for (const r of p.pc.getReceivers()) {
+    const kind = r.track?.kind;
+    const isScreenAudio = kind === 'audio' && [...p.audios.entries()].some(([tid, a]) => tid === r.track.id && a.dataset.kind === 'screen');
+    if (kind !== 'video' && !isScreenAudio) continue;
+    try {
+      if ('jitterBufferTarget' in r) r.jitterBufferTarget = target;
+      else if ('playoutDelayHint' in r) r.playoutDelayHint = target === null ? null : target / 1000;
+    } catch {}
+  }
+}
+
 // Coloca o H.264 na frente: PCs e celulares têm chip próprio para ele, então comprimir o vídeo
 // não pesa no processador (com o processador cheio, o navegador baixa a resolução e a imagem embaça)
 function preferH264(pc) {
@@ -743,7 +766,8 @@ async function applyVideoParams(p) {
     const m = SHARE_MODE[state.shareKind === 'file' ? 'motion' : settings.shareMode] || SHARE_MODE.motion;
     enc.maxBitrate = shareBitrate(m);
     enc.maxFramerate = m.fps;
-    enc.scaleResolutionDownBy = 1;
+    const h = sender.track.getSettings?.().height || 0;
+    enc.scaleResolutionDownBy = h > m.h ? h / m.h : 1; // vídeo maior que o modo pede: reduz no envio
     params.degradationPreference = m.degradation;
   } else {
     enc.maxBitrate = (QUALITY[settings.quality] || QUALITY[480]).bitrate;
