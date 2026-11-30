@@ -284,6 +284,7 @@
       </div>
       <div id="settings-slot"></div>
       <label class="check"><input type="checkbox" id="sounds-on" checked> Tocar som quando alguém entra, sai ou manda mensagem</label>
+      <label class="check"><input type="checkbox" id="share-hint-on" checked> Mostrar as instruções antes de compartilhar a tela</label>
       <div class="diag">
         <p class="shortcuts-title">Conexões de vídeo</p>
         <ul id="diag-list" class="diag-list"></ul>
@@ -303,9 +304,26 @@
     </div>
   </div>
 
-  <div id="share-hint" class="share-hint" role="status" hidden>
-    <svg class="i"><use href="#i-screen"/></svg>
-    <p><b>Vai passar um vídeo de site ou de plataforma de streaming?</b> Escolha a aba <b>Guia do Chrome</b>, selecione a guia do vídeo e deixe ligado <b>"Compartilhar áudio da guia"</b>. Janela e tela inteira deixam esses vídeos pretos e sem som.</p>
+  <!-- Antes de abrir a janela de escolha do Chrome (ela fica por cima de tudo, então o aviso vem antes) -->
+  <div id="share-modal" class="modal" hidden>
+    <div class="modal-card share-card" role="dialog" aria-labelledby="share-title">
+      <div class="modal-head">
+        <h2 id="share-title">Compartilhar a tela</h2>
+        <button id="share-close" class="icon-btn" title="Fechar"><svg class="i"><use href="#i-close"/></svg></button>
+      </div>
+      <p class="share-lead">Vai passar um vídeo de site ou de plataforma de streaming? Na próxima janela:</p>
+      <ol class="share-steps">
+        <li>Fique na aba <b>Guia do Chrome</b>.</li>
+        <li>Clique na guia do vídeo (ex.: Netflix, YouTube).</li>
+        <li>Deixe ligado <b>Compartilhar áudio da guia</b> e clique em <b>Compartilhar</b>.</li>
+      </ol>
+      <p class="muted small">Compartilhando a janela ou a tela inteira, vídeos de plataformas de streaming ficam pretos e o som não vai junto. Para jogos e programas, pode usar Janela ou Tela inteira.</p>
+      <label class="check"><input type="checkbox" id="share-skip"> Não mostrar de novo</label>
+      <div class="share-actions">
+        <button id="share-cancel" class="text-btn">Cancelar</button>
+        <button id="share-go" class="primary">Escolher o que compartilhar</button>
+      </div>
+    </div>
   </div>
   <div id="audios" hidden></div>
   <button id="audio-unlock" class="unlock-btn floating" hidden><svg class="i"><use href="#i-volume"/></svg> Ativar som</button>

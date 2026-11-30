@@ -675,12 +675,30 @@ async function setOutput(deviceId) {
   }
 }
 
+// Antes de abrir a janela do Chrome, mostra como compartilhar vídeos de sites (a janela do Chrome
+// fica por cima de tudo, então o aviso precisa vir antes). Dá para desligar com "Não mostrar de novo".
+function askShare() {
+  if (state.media.sharing) return stopShare();
+  if (settings.skipShareHint) return toggleShare();
+  $('#share-skip').checked = false;
+  $('#share-modal').hidden = false;
+  $('#share-go').focus();
+}
+$('#share-hint-on').checked = !settings.skipShareHint;
+$('#share-hint-on').onchange = (e) => { settings.skipShareHint = !e.target.checked; saveSettings(); };
+$('#share-go').onclick = () => {
+  if ($('#share-skip').checked) { settings.skipShareHint = true; saveSettings(); $('#share-hint-on').checked = false; }
+  $('#share-modal').hidden = true;
+  toggleShare(); // o clique conta como permissão do usuário para abrir a janela do Chrome
+};
+$('#share-cancel').onclick = $('#share-close').onclick = () => { $('#share-modal').hidden = true; };
+$('#share-modal').addEventListener('pointerdown', (e) => { if (e.target.id === 'share-modal') $('#share-modal').hidden = true; });
+
 async function toggleShare() {
   if (state.media.sharing) return stopShare();
   const mode = SHARE_MODE[settings.shareMode] || SHARE_MODE.motion;
   let s;
   try {
-    $('#share-hint').hidden = false; // aviso enquanto a janela de escolha do Chrome está aberta
     s = await navigator.mediaDevices.getDisplayMedia({
       // displaySurface 'browser': a janela de escolha já abre na aba "Guia do Chrome"
       video: { displaySurface: 'browser', width: { ideal: mode.w, max: mode.w }, height: { ideal: mode.h, max: mode.h }, frameRate: { ideal: mode.fps, max: 30 } },
@@ -691,9 +709,7 @@ async function toggleShare() {
       surfaceSwitching: 'include',    // permite trocar de guia sem parar de compartilhar
       preferCurrentTab: false,
     });
-    $('#share-hint').hidden = true;
   } catch (e) {
-    $('#share-hint').hidden = true;
     if (e.name !== 'NotAllowedError') toast('Não foi possível compartilhar a tela.');
     return;
   }
@@ -1250,7 +1266,7 @@ $('#btn-panel').onclick = () => {
 $('#close-panel').onclick = () => document.body.classList.remove('panel-open');
 $('#btn-mic').onclick = toggleMic;
 $('#btn-cam').onclick = toggleCam;
-$('#btn-share').onclick = toggleShare;
+$('#btn-share').onclick = askShare;
 $('#file-input').onchange = (e) => {
   const f = e.target.files[0];
   e.target.value = '';
@@ -1332,7 +1348,7 @@ async function renderDiag() {
 setInterval(() => { if (!$('#settings-modal').hidden) renderDiag(); }, 2000);
 $('#settings-close').onclick = () => { $('#settings-modal').hidden = true; };
 $('#settings-modal').addEventListener('pointerdown', (e) => { if (e.target.id === 'settings-modal') $('#settings-modal').hidden = true; });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#settings-modal').hidden = true; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('#settings-modal').hidden = true; $('#share-modal').hidden = true; } });
 function leaveCall() {
   state.socket?.disconnect();
   closeAllPeers();
@@ -1836,7 +1852,7 @@ function wake() {
   idleTimer = setTimeout(goIdle, 3500);
 }
 function goIdle() {
-  const busy = !state.inCall || !document.body.classList.contains('has-stage') || !$('#settings-modal').hidden
+  const busy = !state.inCall || !document.body.classList.contains('has-stage') || !$('#settings-modal').hidden || !$('#share-modal').hidden
     || !$('#react-tray').hidden || !$('#poll-form').hidden || document.querySelector('.tile.vol-open')
     || document.activeElement?.matches('input, textarea, select');
   if (busy) return wake();
@@ -1904,7 +1920,7 @@ document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === 'm') toggleMic();
   else if (k === 'v') toggleCam();
-  else if (k === 's' && !$('#btn-share').hidden) toggleShare();
+  else if (k === 's' && !$('#btn-share').hidden) askShare();
   else if (k === 'c') $('#btn-panel').click();
   else if (/^[1-6]$/.test(k)) sendReaction(EMOJIS[Number(k) - 1]);
   else return;

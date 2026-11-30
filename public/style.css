@@ -482,15 +482,12 @@ body.idle.has-stage .call { cursor: none; }
 body.idle.has-stage .grid { display: none; }
 body.idle.has-stage .tile-actions { opacity: 0 !important; }
 
-/* Aviso ao compartilhar a tela */
-.share-hint {
-  position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 55;
-  width: min(620px, calc(100% - 24px)); display: flex; gap: 12px; align-items: flex-start;
-  background: var(--pipoca); color: var(--plateia); padding: 14px 16px; border-radius: 14px;
-  box-shadow: 0 16px 40px rgba(5, 6, 25, .55); font-size: 14px; line-height: 1.45; animation: pop .2s ease-out;
-}
-.share-hint p { margin: 0; }
-.share-hint .i { width: 22px; height: 22px; flex: none; margin-top: 1px; }
+/* Janela "Compartilhar a tela" */
+.share-card { width: min(520px, 100%); }
+.share-lead { margin: 0 0 12px; }
+.share-steps { margin: 0 0 14px; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.share-steps li::marker { color: var(--projetor); font-weight: 700; }
+.share-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 
 /* Diagnóstico */
 .diag { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--linha); }
