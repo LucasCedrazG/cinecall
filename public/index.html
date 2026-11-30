@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16173a">
+  <title>CineCall</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Ícones -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+      <symbol id="i-mic-off" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/><path d="M3 3l18 18"/></symbol>
+      <symbol id="i-cam" viewBox="0 0 24 24"><path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
+      <symbol id="i-cam-off" viewBox="0 0 24 24"><path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M3 3l18 18"/></symbol>
+      <symbol id="i-screen" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><path d="m9 10 3-3 3 3M12 7v6"/></symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+      <symbol id="i-leave" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></symbol>
+      <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+      <symbol id="i-volume-off" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/></symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+      <symbol id="i-crown" viewBox="0 0 24 24"><path d="m2 7 4.5 4L12 4l5.5 7L22 7l-2 12H4L2 7Z"/></symbol>
+      <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+      <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="2.2"/><path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5"/></symbol>
+      <symbol id="i-next" viewBox="0 0 24 24"><path d="m5 4 10 8-10 8V4zM19 5v14"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5Z" fill="currentColor" stroke="none"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- Entrada -->
+  <section id="lobby" class="lobby">
+    <header class="lobby-top">
+      <div class="brand"><span class="mark"><svg class="i"><use href="#i-play"/></svg></span>CineCall</div>
+    </header>
+
+    <div class="lobby-body">
+      <div class="lobby-copy">
+        <h1>Pega a pipoca.</h1>
+        <p>Entre numa sala, chame quem vai assistir e vejam juntos, com voz, câmera e tela compartilhada.</p>
+      </div>
+
+      <div class="lobby-preview">
+        <div id="preview-tile" class="tile mirror">
+          <video id="preview-video" autoplay playsinline muted></video>
+          <div id="preview-avatar" class="avatar">?</div>
+          <div id="preview-status" class="preview-status">Ligando a câmera…</div>
+          <div class="preview-controls">
+            <button id="pv-mic" class="round" title="Microfone"><svg class="i"><use href="#i-mic"/></svg><span class="lbl sr">Microfone</span></button>
+            <button id="pv-cam" class="round" title="Câmera"><svg class="i"><use href="#i-cam"/></svg><span class="lbl sr">Câmera</span></button>
+          </div>
+        </div>
+        <div class="meter" title="Fale alguma coisa para testar o microfone"><div id="mic-meter"></div></div>
+
+        <details id="settings-details" class="settings-details">
+          <summary><svg class="i"><use href="#i-sliders"/></svg> Ajustar câmera e áudio</summary>
+          <div id="settings-home">
+            <!-- Este bloco vai para a janela de configurações depois de entrar -->
+            <div id="device-settings" class="device-settings">
+              <label>Câmera
+                <select id="sel-cam"></select>
+              </label>
+              <label>Qualidade da câmera
+                <select id="sel-quality">
+                  <option value="480">480p, leve (recomendado)</option>
+                  <option value="720">720p, HD</option>
+                  <option value="1080">1080p, Full HD</option>
+                </select>
+              </label>
+              <label>Microfone
+                <select id="sel-mic"></select>
+              </label>
+              <label id="out-wrap">Saída de áudio
+                <select id="sel-out"></select>
+              </label>
+              <label class="span-2">Compartilhar tela priorizando
+                <select id="sel-share">
+                  <option value="motion">Fluidez, para filmes e jogos</option>
+                  <option value="detail">Nitidez, para textos e apresentações</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <form id="join-form" class="ticket" autocomplete="on">
+        <div class="ticket-main">
+          <label>Seu nome
+            <input id="name" name="name" required maxlength="30" placeholder="Como vão te chamar">
+          </label>
+          <label>Sala
+            <div class="row">
+              <input id="room" name="room" required maxlength="40" placeholder="sessao-de-sabado">
+              <button type="button" id="random-room" class="text-btn">Sortear</button>
+            </div>
+          </label>
+          <label id="password-label">Senha da sala <span class="opt">opcional</span>
+            <input id="password" name="password" type="password" maxlength="50" autocomplete="off" placeholder="Deixe vazio para sala aberta">
+          </label>
+        </div>
+        <div class="ticket-stub">
+          <button type="submit" id="join-btn" class="primary">Entrar na sala</button>
+          <p class="hint">Quem entrar na mesma sala, ou abrir o seu link, assiste com você. Se você criar a sala com senha, só entra quem souber a senha.</p>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Chamada -->
+  <section id="call" class="call" hidden>
+    <header class="topbar">
+      <div class="room-info">
+        <span class="mark small"><svg class="i"><use href="#i-play"/></svg></span>
+        <strong id="room-label" class="room-name"></strong>
+        <span id="count" class="count"></span>
+      </div>
+      <button id="copy-link" class="text-btn"><svg class="i"><use href="#i-link"/></svg> Copiar link da sala</button>
+    </header>
+
+    <main class="main">
+      <div class="content">
+        <div id="stage" class="stage">
+          <div id="yt-wrap" class="yt-wrap" hidden><div id="yt-player"></div></div>
+          <div id="file-wrap" class="file-wrap" hidden><video id="file-video" controls playsinline></video></div>
+        </div>
+        <div id="reactions" class="reactions" aria-hidden="true"></div>
+        <div id="grid" class="grid">
+        </div>
+      </div>
+
+      <aside id="panel" class="panel">
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="chat">Chat <span id="unread" class="badge" hidden></span></button>
+          <button class="tab-btn" data-tab="watch">Assistir</button>
+          <button class="tab-btn" data-tab="people">Pessoas</button>
+          <button id="close-panel" class="icon-btn" title="Fechar painel"><svg class="i"><use href="#i-close"/></svg></button>
+        </div>
+
+        <div id="tab-chat" class="tab active">
+          <ul id="messages" class="messages"></ul>
+          <form id="chat-form" class="inline-form">
+            <input id="chat-input" placeholder="Escreva uma mensagem" maxlength="500" autocomplete="off">
+            <button class="primary">Enviar</button>
+          </form>
+        </div>
+
+        <div id="tab-watch" class="tab">
+          <section class="watch-section">
+            <h3>YouTube</h3>
+            <form id="yt-form" class="yt-form">
+              <input id="yt-url" placeholder="Cole um link do YouTube">
+              <div class="yt-buttons">
+                <button type="submit" class="primary" data-mode="now">Exibir agora</button>
+                <button type="button" id="yt-queue-btn" class="text-btn">Pôr na fila</button>
+              </div>
+            </form>
+            <div id="now-playing" class="now-playing" hidden>
+              <p class="np-title" id="np-title"></p>
+              <div class="yt-actions">
+                <button id="yt-next" class="text-btn"><svg class="i"><use href="#i-next"/></svg> Próximo</button>
+                <button id="yt-sync" class="text-btn">Ressincronizar</button>
+                <button id="yt-stop" class="text-btn danger-text">Encerrar</button>
+              </div>
+            </div>
+            <ol id="queue" class="queue"></ol>
+            <p class="muted">Qualquer pessoa pode pôr vídeos na fila. Quando um termina, o próximo começa para todos.</p>
+          </section>
+
+          <section class="watch-section">
+            <h3>Vídeo do seu computador</h3>
+            <p class="muted">Escolha um arquivo de vídeo (MP4, WebM). Ele é transmitido para a sala com som, e você controla o play.</p>
+            <label class="text-btn file-btn"><svg class="i"><use href="#i-film"/></svg> Escolher vídeo
+              <input id="file-input" type="file" accept="video/*" hidden>
+            </label>
+          </section>
+
+          <section class="watch-section">
+            <h3>Netflix, Prime Video, Disney+ e outros</h3>
+            <p class="muted">Esses serviços aparecem pretos no compartilhamento de tela. Com a extensão do CineCall, cada pessoa assiste na própria conta e o play, o pause e o avanço ficam sincronizados.</p>
+            <div id="stream-card" class="stream-card" hidden></div>
+            <a class="text-btn" href="/cinecall-extensao.zip" download><svg class="i"><use href="#i-link"/></svg> Baixar a extensão</a>
+          </section>
+        </div>
+
+        <div id="tab-people" class="tab">
+          <ul id="people" class="people"></ul>
+          <section id="owner-tools" class="watch-section" hidden>
+            <h3>Você é o dono da sala</h3>
+            <label class="field">Quem controla os vídeos
+              <select id="control-mode">
+                <option value="all">Todo mundo</option>
+                <option value="owner">Só eu</option>
+              </select>
+            </label>
+            <form id="password-form" class="field">
+              <label for="room-password">Senha da sala</label>
+              <div class="inline-form">
+                <input id="room-password" type="password" maxlength="50" placeholder="Sem senha" autocomplete="off">
+                <button class="primary">Salvar</button>
+              </div>
+              <p class="muted small" id="password-status"></p>
+            </form>
+          </section>
+          <p id="not-owner-note" class="muted"></p>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="controls">
+      <button id="btn-mic" class="ctrl"><span class="round"><svg class="i"><use href="#i-mic"/></svg></span><span class="lbl">Microfone</span></button>
+      <button id="btn-cam" class="ctrl"><span class="round"><svg class="i"><use href="#i-cam"/></svg></span><span class="lbl">Câmera</span></button>
+      <button id="btn-share" class="ctrl"><span class="round"><svg class="i"><use href="#i-screen"/></svg></span><span class="lbl">Compartilhar tela</span></button>
+      <div class="react-wrap">
+        <button id="btn-react" class="ctrl"><span class="round"><svg class="i"><use href="#i-smile"/></svg></span><span class="lbl">Reagir</span></button>
+        <div id="react-tray" class="react-tray" hidden>
+          <button data-emoji="😂" title="Risada">😂</button><button data-emoji="😮" title="Surpresa">😮</button><button data-emoji="😍" title="Amei">😍</button><button data-emoji="🔥" title="Fogo">🔥</button><button data-emoji="👏" title="Palmas">👏</button><button data-emoji="😱" title="Susto">😱</button>
+        </div>
+      </div>
+      <button id="btn-panel" class="ctrl"><span class="round"><svg class="i"><use href="#i-chat"/></svg><span id="unread-dot" class="dot" hidden></span></span><span class="lbl">Chat e vídeo</span></button>
+      <button id="btn-settings" class="ctrl"><span class="round"><svg class="i"><use href="#i-sliders"/></svg></span><span class="lbl">Ajustes</span></button>
+      <button id="btn-leave" class="ctrl leave"><span class="round"><svg class="i"><use href="#i-leave"/></svg></span><span class="lbl">Sair</span></button>
+    </footer>
+  </section>
+
+  <!-- Ajustes durante a chamada -->
+  <div id="settings-modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-labelledby="settings-title">
+      <div class="modal-head">
+        <h2 id="settings-title">Ajustes</h2>
+        <button id="settings-close" class="icon-btn" title="Fechar"><svg class="i"><use href="#i-close"/></svg></button>
+      </div>
+      <div id="settings-slot"></div>
+      <label class="check"><input type="checkbox" id="sounds-on" checked> Tocar som quando alguém entra, sai ou manda mensagem</label>
+      <div class="shortcuts">
+        <p class="shortcuts-title">Atalhos de teclado</p>
+        <dl>
+          <div><dt><kbd>M</kbd></dt><dd>Liga e desliga o microfone</dd></div>
+          <div><dt><kbd>V</kbd></dt><dd>Liga e desliga a câmera</dd></div>
+          <div><dt><kbd>S</kbd></dt><dd>Compartilha a tela ou para</dd></div>
+          <div><dt><kbd>C</kbd></dt><dd>Abre e fecha o chat</dd></div>
+          <div><dt><kbd>1</kbd> a <kbd>6</kbd></dt><dd>Reações</dd></div>
+        </dl>
+      </div>
+      <p class="muted small">Priorizar fluidez envia a tela com até 30 quadros por segundo e usa mais internet. Se a sua conexão for fraca, prefira nitidez.</p>
+    </div>
+  </div>
+
+  <div id="audios" hidden></div>
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+
+  <script src="/vendor/socket.io.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

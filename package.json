@@ -1,0 +1,16 @@
+{
+  "name": "cinecall",
+  "version": "1.0.0",
+  "description": "Chamada de vídeo com compartilhamento de tela, chat e YouTube sincronizado",
+  "main": "servidor-local.js",
+  "scripts": {
+    "start": "node servidor-local.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}

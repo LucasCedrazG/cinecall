@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "CineCall Sync",
+  "version": "1.0.0",
+  "description": "Assista Netflix, Prime Video, Disney+, Max e Globoplay junto com a sua sala do CineCall. Cada pessoa usa a própria conta; play, pause e avanço ficam sincronizados.",
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "action": { "default_popup": "popup.html", "default_title": "CineCall Sync" },
+  "permissions": ["storage"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.netflix.com/*",
+        "https://www.primevideo.com/*",
+        "https://www.amazon.com/*",
+        "https://www.amazon.com.br/*",
+        "https://www.disneyplus.com/*",
+        "https://play.max.com/*",
+        "https://www.max.com/*",
+        "https://globoplay.globo.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.netflix.com/*"],
+      "js": ["netflix-main.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ]
+}

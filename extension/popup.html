@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { margin: 0; width: 320px; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: #16173a; color: #f6eedc; }
+    main { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 18px; }
+    .brand img { width: 26px; height: 26px; }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #a3a2c9; }
+    input { font: inherit; color: #f6eedc; background: #0f1030; border: 1px solid #383b74; border-radius: 10px; padding: 9px 10px; outline: none; }
+    input:focus { border-color: #f5c84c; }
+    button { font: 600 14px system-ui, sans-serif; border: 0; border-radius: 10px; padding: 10px; cursor: pointer; background: #f5c84c; color: #16173a; }
+    button.ghost { background: transparent; color: #f6eedc; border: 1px solid #383b74; }
+    .status { border-radius: 10px; padding: 10px; background: #20224d; font-size: 13px; }
+    .status.ok { border-left: 3px solid #f5c84c; }
+    .status.erro { border-left: 3px solid #ff6b8a; }
+    .muted { color: #a3a2c9; font-size: 12px; margin: 0; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand"><img src="icons/icon48.png" alt="">CineCall Sync</div>
+    <div id="status" class="status">Desconectado.</div>
+
+    <form id="form">
+      <label>Link da sala
+        <input id="link" required placeholder="Cole o link que mandaram para você">
+      </label>
+      <label>Seu nome
+        <input id="name" required maxlength="30">
+      </label>
+      <label>Senha da sala, se tiver
+        <input id="password" type="password" maxlength="50">
+      </label>
+    </form>
+    <button id="connect" form="form">Conectar</button>
+    <button id="disconnect" class="ghost" hidden>Desconectar</button>
+    <p class="muted">Funciona na Netflix, Prime Video, Disney+, Max e Globoplay. Cada pessoa precisa da extensão e da própria conta. Abra o mesmo título e o play, o pause e o avanço ficam iguais para todos.</p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
