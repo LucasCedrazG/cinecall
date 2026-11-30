@@ -245,7 +245,11 @@ function enterCallUI() {
   $('#room-label').textContent = room;
   history.replaceState(null, '', '?sala=' + encodeURIComponent(room));
   if (window.matchMedia('(min-width: 761px)').matches) document.body.classList.add('panel-open');
-  if (!navigator.mediaDevices?.getDisplayMedia) $('#btn-share').hidden = true; // celulares não suportam
+  // Celulares (iPhone e Android) não deixam sites compartilharem a tela. Em vez de sumir com o
+  // botão, ele explica o que dá para fazer pelo celular.
+  if (!navigator.mediaDevices?.getDisplayMedia) {
+    $('#btn-share').onclick = () => toast('O celular não deixa sites transmitirem a tela — isso é limite do iPhone/Android, não do CineCall. Pelo celular dá para assistir quem transmite do PC e usar o YouTube sincronizado no painel.', 9000);
+  }
 
   state.localTile = makeTile('local', 'Você', true);
   updateLocalVideo();
@@ -1266,7 +1270,7 @@ $('#btn-panel').onclick = () => {
 $('#close-panel').onclick = () => document.body.classList.remove('panel-open');
 $('#btn-mic').onclick = toggleMic;
 $('#btn-cam').onclick = toggleCam;
-$('#btn-share').onclick = askShare;
+if (navigator.mediaDevices?.getDisplayMedia) $('#btn-share').onclick = askShare;
 $('#file-input').onchange = (e) => {
   const f = e.target.files[0];
   e.target.value = '';
