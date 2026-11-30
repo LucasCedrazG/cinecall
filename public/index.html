@@ -30,6 +30,8 @@
       <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
       <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="2.2"/><path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5"/></symbol>
       <symbol id="i-next" viewBox="0 0 24 24"><path d="m5 4 10 8-10 8V4zM19 5v14"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.9 4.2A9.8 9.8 0 0 1 12 4c6.5 0 10 7 10 7a17.6 17.6 0 0 1-2.2 3.2M6.6 6.6A17.4 17.4 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/></symbol>
       <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5Z" fill="currentColor" stroke="none"/></symbol>
     </defs>
   </svg>
@@ -127,7 +129,10 @@
     <main class="main">
       <div class="content">
         <div id="stage" class="stage">
-          <div id="yt-wrap" class="yt-wrap" hidden><div id="yt-player"></div></div>
+          <div id="yt-wrap" class="yt-wrap" hidden>
+            <div id="yt-player"></div>
+            <button id="yt-unlock" class="unlock-btn" hidden><svg class="i"><use href="#i-volume"/></svg> Toque para ativar o som</button>
+          </div>
           <div id="file-wrap" class="file-wrap" hidden><video id="file-video" controls playsinline></video></div>
         </div>
         <div id="reactions" class="reactions" aria-hidden="true"></div>
@@ -202,10 +207,16 @@
             <form id="password-form" class="field">
               <label for="room-password">Senha da sala</label>
               <div class="inline-form">
-                <input id="room-password" type="password" maxlength="50" placeholder="Sem senha" autocomplete="off">
-                <button class="primary">Salvar</button>
+                <div class="pw-wrap">
+                  <input id="room-password" type="password" maxlength="50" placeholder="Sem senha" autocomplete="off">
+                  <button type="button" id="pw-eye" class="pw-eye" title="Mostrar senha" aria-label="Mostrar senha"><svg class="i"><use href="#i-eye"/></svg></button>
+                </div>
+                <button class="primary" id="pw-save">Definir senha</button>
               </div>
-              <p class="muted small" id="password-status"></p>
+              <div class="pw-row">
+                <p class="muted small" id="password-status"></p>
+                <button type="button" id="pw-remove" class="text-btn danger-text small-btn" hidden>Tirar a senha</button>
+              </div>
             </form>
           </section>
           <p id="not-owner-note" class="muted"></p>
@@ -258,6 +269,7 @@
   </div>
 
   <div id="audios" hidden></div>
+  <button id="audio-unlock" class="unlock-btn floating" hidden><svg class="i"><use href="#i-volume"/></svg> Ativar som</button>
   <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
 
   <script src="/vendor/socket.io.min.js"></script>

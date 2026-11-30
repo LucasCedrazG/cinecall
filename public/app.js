@@ -248,6 +248,7 @@ function connectSocket() {
     updateCount();
   });
   socket.on('room-state', applyRoomState);
+  socket.on('room-password', (pw) => { state.roomPassword = pw; renderPasswordField(); });
   socket.on('force-mute', ({ by }) => {
     if (state.micTrack?.enabled) toggleMic();
     toast(`${by} desligou o seu microfone. Você pode ligar de novo quando quiser.`, 5000);
@@ -490,16 +491,15 @@ function attachRemoteTrack(p, track, stream) {
   }
 }
 
-let unlockArmed = false;
+// O navegador bloqueou o som (comum no iPhone): mostra um botão até a pessoa tocar
 function needAudioUnlock() {
-  if (unlockArmed) return;
-  unlockArmed = true;
-  toast('Clique em qualquer lugar da página para ativar o som.', 6000);
-  document.addEventListener('click', () => {
-    unlockArmed = false;
-    document.querySelectorAll('#audios audio').forEach((a) => a.play().catch(() => {}));
-  }, { once: true });
+  $('#audio-unlock').hidden = false;
 }
+$('#audio-unlock').onclick = () => {
+  audioCtx();
+  document.querySelectorAll('#audios audio').forEach((a) => a.play().catch(() => {}));
+  $('#audio-unlock').hidden = true;
+};
 
 function removePeer(id) {
   const p = state.peers.get(id);
@@ -618,7 +618,8 @@ async function toggleShare() {
   try {
     s = await navigator.mediaDevices.getDisplayMedia({
       video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: mode.fps, max: 30 } },
-      audio: true,            // no Chrome/Edge: marque "Compartilhar áudio da guia/sistema"
+      // áudio de filme/música: sem os filtros de voz (eles cortam e abafam o som)
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       systemAudio: 'include',
     });
   } catch (e) {
@@ -626,7 +627,7 @@ async function toggleShare() {
     return;
   }
   startShareStream(s, 'screen');
-  if (!screenAudioTrack()) toast('Compartilhando sem áudio. Para incluir o som, marque a opção de áudio ao escolher a guia/tela.', 5000);
+  if (!screenAudioTrack()) toast('A tela foi compartilhada sem som. Para levar o áudio, escolha uma "Guia do Chrome" e deixe ligado "Compartilhar áudio da guia". Janelas não enviam som; na tela inteira, ligue "Compartilhar áudio do sistema".', 9000);
 }
 
 // Envia para a sala um stream de tela ou de arquivo de vídeo
@@ -1137,7 +1138,7 @@ async function applyYtState(st) {
       height: '100%',
       playerVars: { playsinline: 1, rel: 0, modestbranding: 1, start: Math.floor(sharedTime()) },
       events: {
-        onReady: () => { yt.ready = true; syncPlayer(true); },
+        onReady: () => { yt.ready = true; syncPlayer(true); checkYtBlocked(); },
         onStateChange: onYtStateChange,
         onError: () => toast('Esse vídeo não pode ser reproduzido aqui (o dono pode ter bloqueado a incorporação).', 6000),
       },
@@ -1163,9 +1164,34 @@ function syncPlayer(force) {
   if (Math.abs(pl.getCurrentTime() - target) > (force ? 0.75 : 2)) pl.seekTo(target, true);
   if (s.playing && st !== YT_PLAYING && st !== YT_BUFFERING) pl.playVideo();
   if (!s.playing && (st === YT_PLAYING || st === YT_BUFFERING)) pl.pauseVideo();
+  checkYtBlocked();
 }
 
+// iPhone e alguns navegadores não deixam o vídeo tocar com som sem um toque na tela
+let ytCheckTimer = null;
+function checkYtBlocked() {
+  clearTimeout(ytCheckTimer);
+  ytCheckTimer = setTimeout(() => {
+    const s = yt.shared, pl = yt.player;
+    if (!s || !pl || !yt.ready) return;
+    const st = pl.getPlayerState();
+    const blocked = (s.playing && st !== YT_PLAYING && st !== YT_BUFFERING) || pl.isMuted();
+    $('#yt-unlock').hidden = !blocked;
+  }, 2500);
+}
+$('#yt-unlock').onclick = () => {
+  const pl = yt.player;
+  if (!pl) return;
+  pl.unMute();
+  pl.setVolume(100);
+  suppress();
+  if (yt.shared?.playing) { pl.seekTo(sharedTime(), true); pl.playVideo(); }
+  $('#yt-unlock').hidden = true;
+  checkYtBlocked();
+};
+
 function onYtStateChange({ data: st }) {
+  if (st === YT_PLAYING && !yt.player.isMuted()) $('#yt-unlock').hidden = true; // tocou com som: some o aviso
   const s = yt.shared;
   if (!s) return;
   const prevStable = yt.lastStable;
@@ -1215,6 +1241,7 @@ setInterval(() => {
 }, 2000);
 
 function hideYt() {
+  $('#yt-unlock').hidden = true;
   renderNowPlaying();
   yt.active = false;
   yt.lastStable = null;
@@ -1353,19 +1380,42 @@ function renderPeople() {
   }
   $('#owner-tools').hidden = !isOwner();
   $('#control-mode').value = state.controlMode;
-  $('#password-status').textContent = state.hasPassword ? 'A sala está com senha. Deixe vazio e salve para tirar.' : 'A sala está aberta para quem tiver o link.';
+  renderPasswordField();
   const owner = state.owner && nameOf(state.owner);
   $('#not-owner-note').textContent = isOwner() ? '' : owner ? `${owner} é o dono da sala.${state.controlMode === 'owner' ? ' Só essa pessoa controla os vídeos agora.' : ''}` : '';
 }
 function admin(action, target, value) { state.socket?.emit('admin', { action, target, value }); }
 function confirmAction(text) { return window.confirm(text); }
 $('#control-mode').onchange = (e) => admin('control', null, e.target.value);
+// O dono vê a senha atual e pode alterar ou tirar
+function renderPasswordField() {
+  const input = $('#room-password');
+  if (document.activeElement !== input) input.value = state.roomPassword || '';
+  $('#pw-save').textContent = state.hasPassword ? 'Alterar senha' : 'Definir senha';
+  $('#pw-remove').hidden = !state.hasPassword;
+  $('#password-status').textContent = state.hasPassword ? 'Quem entrar precisa dessa senha.' : 'A sala está aberta para quem tiver o link.';
+}
+$('#pw-eye').onclick = () => {
+  const input = $('#room-password');
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  setIcon($('#pw-eye'), show ? 'eye-off' : 'eye');
+  $('#pw-eye').title = $('#pw-eye').ariaLabel = show ? 'Esconder senha' : 'Mostrar senha';
+};
 $('#password-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  admin('password', null, $('#room-password').value);
-  toast($('#room-password').value ? 'Senha salva. Quem entrar agora vai precisar dela.' : 'Senha removida. A sala está aberta.');
-  $('#room-password').value = '';
+  const pw = $('#room-password').value.trim();
+  if (!pw) return toast('Digite a nova senha. Para deixar a sala sem senha, use "Tirar a senha".');
+  if (state.hasPassword && pw === state.roomPassword) return toast('Essa já é a senha da sala.');
+  admin('password', null, pw);
+  toast(state.hasPassword ? 'Senha alterada. Quem entrar agora vai precisar da nova senha.' : 'Senha definida. Quem entrar agora vai precisar dela.');
+  $('#room-password').blur();
 });
+$('#pw-remove').onclick = () => {
+  if (!confirmAction('Tirar a senha? Qualquer pessoa com o link vai poder entrar.')) return;
+  admin('password', null, '');
+  toast('Senha removida. A sala está aberta para quem tiver o link.');
+};
 
 let lastToast = { msg: '', at: 0 };
 function toastOnce(msg) {
