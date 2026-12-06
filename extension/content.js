@@ -46,6 +46,8 @@
     }
     if (msg.type === 'joined') {
       joined = true;
+      lastPresence = '';
+      setTimeout(() => reportPresence(true), 500);
       room = msg.room;
       ui.show();
       ui.setStatus('ok', `Sala ${room}`);
@@ -123,6 +125,19 @@
     if (shared.playing && video.paused) cmd('play');
     if (!shared.playing && !video.paused) cmd('pause');
   }
+
+  // Status no perfil do site ("Assistindo X na Netflix"): manda o título atual de tempos em tempos
+  let lastPresence = '';
+  function reportPresence(force) {
+    if (!port || !joined) return;
+    const data = video && video.isConnected ? { title: pageTitle(), service: SERVICE } : { title: '' };
+    const key = JSON.stringify(data);
+    if (!force && key === lastPresence) return;
+    lastPresence = key;
+    try { port.postMessage({ type: 'presence', data }); } catch {}
+  }
+  setInterval(() => reportPresence(false), 5000);
+  window.addEventListener('pagehide', () => { if (port && joined) try { port.postMessage({ type: 'presence', data: { title: '' } }); } catch {} });
 
   function announce() {
     if (!video) return;

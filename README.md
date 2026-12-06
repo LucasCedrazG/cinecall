@@ -18,7 +18,15 @@
 - Voz e vídeo entre até 6 pessoas, direto entre os navegadores (WebRTC)
 - Prévia de câmera e microfone antes de entrar; escolha de dispositivos e qualidade (480p a 1080p)
 - Volume por pessoa (voz e áudio da tela separados) e indicador de quem está falando
+- Supressão de ruído com IA (RNNoise em WebAssembly, roda no navegador) e modo apertar para falar com tecla configurável
+- Janela flutuante com as câmeras por cima de qualquer janela (Document Picture-in-Picture, Chrome e Edge)
 - Reconexão automática sem derrubar a chamada
+
+**Perfil**
+- Foto e banner (aceitam GIF), cor de destaque, moldura do avatar, selos, status e bio
+- A cor de destaque aparece no card, no nome do chat e no anel de quem está falando
+- Card de perfil ao clicar em alguém: volume e silenciar só para você, fixar a câmera no palco, mencionar no chat
+- Status automático "Assistindo X na Netflix" vindo da extensão
 
 **Assistir junto**
 - Compartilhamento de tela com áudio, em modo fluidez (720p), máxima qualidade (1080p) ou nitidez (texto)
@@ -30,7 +38,11 @@
 **Sala**
 - Dono da sala: silenciar, remover, passar o posto, decidir quem controla os vídeos
 - Senha opcional e sala de espera com aprovação do dono
-- Chat com enquetes e "está digitando…", sons de aviso e atalhos de teclado
+- Chat com histórico para quem chega depois, respostas, reações com emoji, mensagens fixadas pelo dono e enquetes
+- Imagens e GIFs (arrastar, colar com Ctrl+V ou botão +), comprimidas no navegador, com visualização ampliada
+- Áudios curtos (segurar o botão do microfone), figurinhas favoritas e galeria com as mídias e links da sala
+- Cards automáticos para links do YouTube (com "Exibir agora"), IMDb e Letterboxd
+- "Está digitando…", sons de aviso e atalhos de teclado
 - Funciona no celular: layout próprio em pé e deitado, chat em gaveta
 
 ## Como funciona
@@ -139,7 +151,10 @@ Outras variáveis: `PORT` (padrão 3000), `MAX_PER_ROOM` (padrão 6).
 
 ## Segurança e privacidade
 
-- Nenhum vídeo, áudio ou mensagem é gravado. A chamada vai direto entre os navegadores; o servidor guarda o estado das salas só na memória, enquanto elas estão abertas.
+- Nenhum vídeo, áudio ou mensagem é gravado em disco. A chamada vai direto entre os navegadores; o servidor guarda o estado das salas, o chat e a mídia do chat só na memória, e apaga tudo quando a sala esvazia.
+- Mídia do chat: o servidor confere o conteúdo real de cada arquivo (só imagem e áudio comuns; SVG é recusado), limita o tamanho (até 40 MB por sala, os mais antigos saem primeiro) e entrega com endereço aleatório e cabeçalhos que impedem execução de código.
+- Cards de links: o servidor só busca páginas do YouTube, IMDb e Letterboxd, inclusive ao seguir redirecionamentos.
+- O perfil (foto, banner e figurinhas) fica salvo só no seu navegador; vai para a sala apenas enquanto você está nela.
 - Todo texto vindo dos usuários é exibido como texto (sem risco de injeção de código), o chat tem limite contra spam e o servidor envia cabeçalhos básicos de segurança.
 - Limitações conhecidas: o nome da sala funciona como "link de convite" (use senha ou sala de espera para salas privadas); remover alguém bloqueia aquele navegador, mas a pessoa pode voltar limpando os dados do navegador se a sala não tiver senha.
 
@@ -147,10 +162,12 @@ Outras variáveis: `PORT` (padrão 3000), `MAX_PER_ROOM` (padrão 6).
 
 ```
 lib/app.js          o servidor: salas, dono, senha, sinalização WebRTC, chat, YouTube e fila, reações, extensão
+lib/social.js       perfil, mídia do chat, mensagens (respostas, reações, fixadas) e cards de links
 servidor-local.js   liga o servidor no seu computador (npm start)
 api/server.js       entrega o servidor como função na Vercel
 vercel.json         configuração da Vercel
-public/             o site (index.html, app.js, style.css, fontes e bibliotecas)
+public/             o site: index.html, app.js (chamada), social.js (perfil e chat), audio-tools.js
+                    (supressão de ruído, apertar para falar, janela flutuante), style.css, fontes e bibliotecas
 extension/          código da extensão CineCall Sync
 public/cinecall-extensao.zip   a extensão pronta para baixar pelo site
 ```
@@ -158,5 +175,7 @@ public/cinecall-extensao.zip   a extensão pronta para baixar pelo site
 ## Licença
 
 [MIT](LICENSE): pode usar, estudar e modificar.
+
+A supressão de ruído usa o [RNNoise](https://github.com/xiph/rnnoise) empacotado por [@sapphi-red/web-noise-suppressor](https://github.com/sapphi-red/web-noise-suppressor) (MIT), em `public/vendor/rnnoise`.
 
 Feito por [Lucas Cedraz](https://github.com/LucasCedrazG), com desenvolvimento assistido por IA (Claude).

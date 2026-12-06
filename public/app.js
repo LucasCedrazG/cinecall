@@ -41,6 +41,7 @@ function videoConstraints(deviceId, exact = false) {
 }
 function audioConstraints(deviceId, exact = false) {
   const c = { ...AUDIO_CONSTRAINTS };
+  if (settings.nsAdvanced) c.noiseSuppression = false; // a supressão de ruído com IA substitui a do navegador
   if (deviceId) c.deviceId = exact ? { exact: deviceId } : { ideal: deviceId };
   return c;
 }
@@ -67,6 +68,9 @@ const state = {
   shareKind: null,         // 'screen' | 'file'
   queue: [],
   stream: null,            // o que alguém está assistindo pela extensão
+  pub: '',                 // meu id público na sala (para mensagens, reações e perfil)
+  people: new Map(),       // pub -> { pub, id, name, profile, presence, gone } (inclui quem já saiu, para o chat)
+  pinnedPub: null,         // câmera fixada no palco
 };
 state.media.streamId = state.localStream.id; // permite aos outros separar "voz" de "áudio da tela"
 
@@ -93,6 +97,16 @@ function colorOf(name) {
   for (const ch of String(name || '').toLowerCase()) h = (h * 31 + ch.codePointAt(0)) >>> 0;
   return PERSON_COLORS[h % PERSON_COLORS.length];
 }
+
+// Cor de destaque da pessoa: a que ela escolheu no perfil ou, se não escolheu, uma fixa pelo nome
+function accentOf(person) {
+  return person?.profile?.accent || colorOf(person?.name || '');
+}
+const personOf = (id) => {
+  if (!id || id === 'local' || id === state.myId) return { id: state.myId, pub: state.pub, name: state.name, profile: Social.myProfile(), presence: state.myPresence || null, me: true };
+  const p = state.peers.get(id);
+  return p ? { id, pub: p.pub, name: p.name, profile: p.profile, presence: p.presence, media: p.media } : null;
+};
 
 function initials(name) {
   return name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
@@ -172,6 +186,8 @@ $('#pv-cam').onclick = () => toggleCam();
 const previewReady = startPreview();
 
 async function startPreview() {
+  // espera social.js e audio-tools.js carregarem (eles vêm depois deste arquivo)
+  if (document.readyState === 'loading') await new Promise((r) => document.addEventListener('DOMContentLoaded', r, { once: true }));
   if (!navigator.mediaDevices?.getUserMedia) {
     $('#preview-status').textContent = 'Câmera bloqueada (abra por https:// ou localhost)';
     toast('Seu navegador bloqueou câmera/microfone. Abra o site por https:// (ou localhost).', 6000);
@@ -190,11 +206,13 @@ async function startPreview() {
     }
   }
   if (stream) {
-    state.micTrack = stream.getAudioTracks()[0] || null;
+    const rawMic = stream.getAudioTracks()[0] || null;
+    state.micTrack = rawMic ? await AudioTools.wrapMic(rawMic) : null; // supressão de ruído com IA, se ligada
     state.camTrack = stream.getVideoTracks()[0] || null;
-    stream.getTracks().forEach((t) => state.localStream.addTrack(t));
+    [state.micTrack, state.camTrack].filter(Boolean).forEach((t) => state.localStream.addTrack(t));
   }
-  state.media.mic = !!state.micTrack;
+  if (state.micTrack && settings.pttMode === 'ptt') state.micTrack.enabled = false; // apertar para falar: começa mudo
+  state.media.mic = !!state.micTrack?.enabled;
   state.media.cam = !!state.camTrack;
   $('#preview-status').hidden = true;
   if (state.micTrack) watchLevel('local', state.micTrack, () => state.localTile);
@@ -205,13 +223,14 @@ async function startPreview() {
 }
 
 function updatePreview() {
+  if (!window.Social) return;
   const v = $('#preview-video');
   const track = state.camTrack;
   if (track && v.srcObject?.getVideoTracks()[0] !== track) v.srcObject = new MediaStream([track]);
   if (!track) v.srcObject = null;
   $('#preview-tile').classList.toggle('no-video', !state.media.cam);
-  $('#preview-avatar').textContent = initials($('#name').value || '?');
-  $('#preview-tile').style.setProperty('--pc', colorOf($('#name').value || '?'));
+  Social.fillAvatar($('#preview-avatar'), { name: $('#name').value || '?', profile: Social.myProfile(), me: true });
+  $('#preview-tile').style.setProperty('--pc', accentOf({ name: $('#name').value || '?', profile: Social.myProfile() }));
 }
 $('#name').addEventListener('input', updatePreview);
 
@@ -272,21 +291,23 @@ function connectSocket() {
     clearTimeout(state.reconnectNotice);
     state.reconnectNotice = setTimeout(() => toast('Conexão com o servidor caiu. Tentando reconectar…'), 4000);
   });
-  socket.on('peer-resumed', ({ oldId, newId, prev = [], name, media }) => {
+  socket.on('peer-resumed', (info) => {
+    const { oldId, newId, prev = [], name, media } = info;
     const p = findPeer([oldId, ...prev]);
     if (p) rekeyPeer(p, newId);
-    else if (!state.peers.has(newId)) createPeer(newId, name, media, false);
+    else if (!state.peers.has(newId)) createPeer(newId, name, media, false, info);
     updateCount();
   });
-  socket.on('peer-joined', ({ id, name, media }) => {
-    createPeer(id, name, media, false); // espera a oferta de quem acabou de entrar
+  socket.on('peer-joined', (info) => {
+    const { id, name, media } = info;
+    createPeer(id, name, media, false, info); // espera a oferta de quem acabou de entrar
     addSystemMessage(`${name} entrou na sala`);
     playSound('join');
     updateCount();
   });
   socket.on('peer-left', ({ id }) => {
     const p = state.peers.get(id);
-    if (p) { addSystemMessage(`${p.name} saiu`); playSound('leave'); }
+    if (p) { addSystemMessage(`${p.name} saiu`); playSound('leave'); Social.personGone(p.pub); }
     removePeer(id);
     updateCount();
   });
@@ -327,15 +348,43 @@ function connectSocket() {
     renderPeople();
     layout();
   });
-  socket.on('chat', (m) => {
-    addMessage(m);
-    if (m.id !== state.myId && (document.hidden || !document.body.classList.contains('panel-open') || !$('#tab-chat').classList.contains('active'))) playSound('message');
+  socket.on('peer-profile', ({ id, name, profile, pub }) => {
+    const p = state.peers.get(id);
+    if (p) {
+      p.name = name;
+      p.profile = profile;
+      Social.rememberPerson({ pub, id, name, profile, presence: p.presence });
+      renderTileState(p.tile, p.name, p.media);
+      renderPeople();
+    }
+    Social.refreshPerson(pub);
   });
+  socket.on('peer-presence', ({ id, presence }) => {
+    if (id === state.myId) { // a minha extensão: aparece no meu perfil também
+      state.myPresence = presence;
+      renderTileState(state.localTile, 'Você', state.media);
+      renderPeople();
+      return;
+    }
+    const p = state.peers.get(id);
+    if (!p) return;
+    p.presence = presence;
+    Social.rememberPerson({ pub: p.pub, id, name: p.name, profile: p.profile, presence });
+    renderTileState(p.tile, p.name, p.media);
+    renderPeople();
+    Social.refreshPerson(p.pub);
+  });
+  socket.on('msg', (m) => {
+    Social.onMessage(m);
+    if (m.from.pub !== state.pub && (document.hidden || !document.body.classList.contains('panel-open') || !$('#tab-chat').classList.contains('active'))) playSound('message');
+  });
+  socket.on('msg-update', (m) => Social.onMessageUpdate(m));
+  socket.on('msg-pinned', ({ on, by }) => { if (on) addSystemMessage(`${by} fixou uma mensagem`); });
   socket.on('yt', onRemoteYt);
 }
 
 function doJoin() {
-  const payload = { room: state.room, name: state.name, media: state.media, password: state.password, clientId: state.clientId, admitToken: state.admitToken };
+  const payload = { room: state.room, name: state.name, media: state.media, password: state.password, clientId: state.clientId, admitToken: state.admitToken, profile: Social.profilePayload() };
   if (state.inCall && state.myId) payload.resume = state.myId; // reconexão: pede o mesmo lugar na sala
   state.socket.emit('join', payload, (res) => {
     clearTimeout(state.reconnectNotice);
@@ -350,24 +399,26 @@ function doJoin() {
       try { sessionStorage.setItem('cinecall-notice', res.error); } catch {}
       return leaveCall();
     }
-    if (!state.inCall) enterCallUI();
     state.myId = res.id;
+    state.pub = res.pub || state.pub;
+    if (!state.inCall) enterCallUI();
     if (res.resumed) {
       // Mesmo lugar: mantém as conexões de vídeo que já existem (achando cada pessoa pelo id atual ou pelos antigos)
       const keep = new Set();
       const missing = [];
       for (const rp of res.peers) {
         const p = findPeer([rp.id, ...(rp.prev || [])]);
-        if (p) { if (p.id !== rp.id) rekeyPeer(p, rp.id); keep.add(p); }
+        if (p) { if (p.id !== rp.id) rekeyPeer(p, rp.id); Object.assign(p, { name: rp.name, profile: rp.profile, presence: rp.presence, pub: rp.pub }); keep.add(p); }
         else if (!rp.away) missing.push(rp);
       }
       for (const p of [...state.peers.values()]) if (!keep.has(p)) removePeer(p.id);
       for (const p of state.peers.values()) p.polite = state.myId < p.id;
-      for (const rp of missing) createPeer(rp.id, rp.name, rp.media, true);
+      for (const rp of missing) createPeer(rp.id, rp.name, rp.media, true, rp);
     } else {
       closeAllPeers(); // lugar perdido (ou primeira entrada): conecta com todos do zero
-      for (const p of res.peers) createPeer(p.id, p.name, p.media, true); // quem entra inicia as conexões
+      for (const p of res.peers) createPeer(p.id, p.name, p.media, true, p); // quem entra inicia as conexões
     }
+    Social.onJoined(res);
     applyRoomState(res);
     updateCount();
     applyYtState(res.yt);
@@ -391,6 +442,7 @@ function applyRoomState({ owner, controlMode, hasPassword, waitingRoom }) {
   forEachPeer((p) => renderTileState(p.tile, p.name, p.media));
   renderPeople();
   renderQueue(state.queue);
+  if (wasOwner !== isOwner()) Social.rerenderChat(); // botões de fixar/apagar dependem de ser dono
 }
 
 function emitMedia() {
@@ -404,11 +456,12 @@ function sendSignal(to, data) {
 }
 
 /* ---------------- WebRTC ---------------- */
-function createPeer(id, name, media = {}, initiator = false) {
+function createPeer(id, name, media = {}, initiator = false, info = {}) {
   if (state.peers.has(id)) removePeer(id);
   const pc = new RTCPeerConnection({ iceServers: state.iceServers });
   const p = {
     id, name, pc, media,
+    pub: info.pub || '', profile: info.profile || null, presence: info.presence || null, joinedAt: info.joinedAt || Date.now(),
     polite: state.myId < id, // quem é "educado" cede em caso de colisão de ofertas
     makingOffer: false,
     ignoreOffer: false,
@@ -420,6 +473,7 @@ function createPeer(id, name, media = {}, initiator = false) {
     tile: makeTile(id, name, false),
   };
   state.peers.set(id, p);
+  Social.rememberPerson({ pub: p.pub, id, name, profile: p.profile, presence: p.presence });
   renderPeople();
   p.tile.classList.add('connecting');
   renderTileState(p.tile, name, media);
@@ -490,6 +544,7 @@ function rekeyPeer(p, newId) {
   p.polite = state.myId < newId;
   p.tile.dataset.id = newId;
   state.peers.set(newId, p);
+  Social.rememberPerson({ pub: p.pub, id: newId, name: p.name, profile: p.profile, presence: p.presence });
   const level = meter.items.get(oldId);
   if (level) { meter.items.delete(oldId); meter.items.set(newId, level); }
   renderPeople();
@@ -596,6 +651,7 @@ function afterLocalMediaChange() {
 }
 
 async function toggleMic() {
+  if (AudioTools.pttBlocksToggle()) return;
   if (!state.micTrack) {
     if (!(await setMicrophone(settings.micId, false))) return;
     state.micTrack.enabled = true;
@@ -654,7 +710,7 @@ async function setMicrophone(deviceId, exact = true) {
   let track = null;
   try {
     const s = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints(deviceId, exact) });
-    track = s.getAudioTracks()[0];
+    track = await AudioTools.wrapMic(s.getAudioTracks()[0]);
   } catch {
     toast('Não foi possível usar esse microfone.');
     return false;
@@ -964,7 +1020,7 @@ async function refreshDevices() {
   let devices = [];
   try { devices = await navigator.mediaDevices.enumerateDevices(); } catch { return; }
   fillSelect($('#sel-cam'), devices.filter((d) => d.kind === 'videoinput'), state.camTrack?.getSettings().deviceId, 'Câmera');
-  fillSelect($('#sel-mic'), devices.filter((d) => d.kind === 'audioinput'), state.micTrack?.getSettings().deviceId, 'Microfone');
+  fillSelect($('#sel-mic'), devices.filter((d) => d.kind === 'audioinput'), (state.micTrack?._raw || state.micTrack)?.getSettings().deviceId, 'Microfone');
   const outs = devices.filter((d) => d.kind === 'audiooutput');
   const canChooseOutput = 'setSinkId' in HTMLMediaElement.prototype && outs.length > 0;
   $('#out-wrap').hidden = !canChooseOutput;
@@ -1052,11 +1108,12 @@ function makeTile(id, name, isLocal) {
   tile.innerHTML = `
     <video autoplay playsinline muted></video>
     <div class="avatar"></div>
-    <div class="label"><span class="badges"></span><span class="name"></span></div>
+    <button class="label" type="button" title="Ver perfil"><span class="badges"></span><span class="name"></span><span class="status-mini"></span></button>
     <div class="sub-overlay" hidden></div>
     <div class="tile-actions">
       ${isLocal ? '' : '<button class="vol-btn" title="Volume desta pessoa"><svg class="i"><use href="#i-volume"/></svg></button>'}
       ${isLocal || !pipSupported() ? '' : '<button class="pip-btn" title="Janela flutuante (continua vendo em outros apps)"><svg class="i"><use href="#i-pip"/></svg></button>'}
+      ${isLocal ? '' : '<button class="unpin-btn" title="Desafixar do palco" hidden><svg class="i"><use href="#i-pin"/></svg></button>'}
       <button class="fs" title="Tela cheia"><svg class="i"><use href="#i-expand"/></svg></button>
     </div>
     ${isLocal ? '' : `<div class="vol-pop" hidden>
@@ -1064,7 +1121,10 @@ function makeTile(id, name, isLocal) {
       <label><span>Áudio da tela <b data-out="screen">100%</b></span><input type="range" min="0" max="100" value="100" data-kind="screen"></label>
     </div>`}`;
   $('.fs', tile).onclick = () => toggleFullscreen(tile);
+  $('.label', tile).onclick = (e) => { e.stopPropagation(); Social.openCard(tile.dataset.id, $('.label', tile)); };
+  $('.avatar', tile).onclick = (e) => { e.stopPropagation(); Social.openCard(tile.dataset.id, $('.avatar', tile)); };
   $('.pip-btn', tile)?.addEventListener('click', () => togglePip($('video', tile)));
+  $('.unpin-btn', tile)?.addEventListener('click', () => { state.pinnedPub = null; layout(); });
   $('video', tile).setAttribute('autopictureinpicture', ''); // iPhone: vira janela flutuante ao sair do app
   tile.classList.add('entering');
   setTimeout(() => tile.classList.remove('entering'), 400);
@@ -1147,9 +1207,14 @@ document.addEventListener('pointerdown', (e) => {
 
 function renderTileState(tile, name, media = {}) {
   if (!tile) return;
-  tile.style.setProperty('--pc', colorOf(name === 'Você' ? state.name : name));
+  const person = personOf(tile.dataset.id) || { name };
+  tile.style.setProperty('--pc', accentOf(person));
   $('.name', tile).textContent = name;
-  $('.avatar', tile).textContent = initials(name === 'Você' ? state.name : name);
+  Social.fillAvatar($('.avatar', tile), person);
+  tile.dataset.frame = person.profile?.frame || 'none';
+  const st = Social.statusLine(person);
+  $('.status-mini', tile).textContent = st.emoji || '';
+  $('.label', tile).title = st.full ? `${person.name}: ${st.full}` : 'Ver perfil';
   tile.classList.toggle('no-video', !media.cam && !media.sharing);
   tile.classList.toggle('sharing', !!media.sharing);
   if (!tile) return;
@@ -1165,8 +1230,13 @@ function layout() {
   const stage = $('#stage');
   const grid = $('#grid');
   const tiles = [state.localTile, ...[...state.peers.values()].map((p) => p.tile)].filter(Boolean);
+  if (state.pinnedPub && ![...state.peers.values()].some((p) => p.pub === state.pinnedPub)) state.pinnedPub = null;
   for (const t of tiles) {
-    const target = t.classList.contains('sharing') && !t.classList.contains('local') ? stage : grid;
+    const pinned = !t.classList.contains('local') && !!state.pinnedPub && state.peers.get(t.dataset.id)?.pub === state.pinnedPub;
+    t.classList.toggle('pinned', pinned);
+    const ub = $('.unpin-btn', t);
+    if (ub) ub.hidden = !pinned;
+    const target = (t.classList.contains('sharing') || pinned) && !t.classList.contains('local') ? stage : grid;
     if (t.parentElement !== target) {
       target.append(t);
       $('video', t).play().catch(() => {});
@@ -1182,31 +1252,7 @@ function updateCount() {
   $('#count').textContent = n === 1 ? 'só você' : `${n} pessoas`;
 }
 
-/* ---------------- chat ---------------- */
-function addMessage({ id, name, text, ts }) {
-  const li = document.createElement('li');
-  if (id === state.myId) li.classList.add('mine');
-  const meta = document.createElement('div');
-  meta.className = 'meta';
-  const b = document.createElement('b');
-  b.textContent = id === state.myId ? 'Você' : name;
-  b.style.color = colorOf(name);
-  meta.append(b, new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
-  const body = document.createElement('div');
-  body.className = 'body';
-  body.textContent = text;
-  li.append(meta, body);
-  pushMessage(li);
-  const chatVisible = document.body.classList.contains('panel-open') && $('#tab-chat').classList.contains('active');
-  if (id !== state.myId) hideTyping(id);
-  if (document.hidden && id !== state.myId) { state.titleUnread = (state.titleUnread || 0) + 1; updateTitle(); }
-  if (!chatVisible && id !== state.myId) {
-    state.unread++;
-    $('#unread').textContent = state.unread;
-    $('#unread').hidden = false;
-    $('#unread-dot').hidden = document.body.classList.contains('panel-open');
-  }
-}
+/* ---------------- chat (mensagens: veja social.js) ---------------- */
 function addSystemMessage(text) {
   const li = document.createElement('li');
   li.className = 'system';
@@ -1215,9 +1261,21 @@ function addSystemMessage(text) {
 }
 function pushMessage(li) {
   const ul = $('#messages');
-  const atBottom = ul.scrollHeight - ul.scrollTop - ul.clientHeight < 40;
+  const atBottom = ul.scrollHeight - ul.scrollTop - ul.clientHeight < 60;
   ul.append(li);
   if (atBottom) ul.scrollTop = ul.scrollHeight;
+}
+// Conta mensagem não lida (número na aba Chat, bolinha no botão e número no título da aba)
+function noteIncoming(fromMe) {
+  if (fromMe) return;
+  const chatVisible = document.body.classList.contains('panel-open') && $('#tab-chat').classList.contains('active');
+  if (document.hidden) { state.titleUnread = (state.titleUnread || 0) + 1; updateTitle(); }
+  if (!chatVisible) {
+    state.unread++;
+    $('#unread').textContent = state.unread;
+    $('#unread').hidden = false;
+    $('#unread-dot').hidden = document.body.classList.contains('panel-open');
+  }
 }
 function clearUnread() { state.unread = 0; $('#unread').hidden = true; $('#unread-dot').hidden = true; }
 
@@ -1247,13 +1305,6 @@ function updateTitle() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { state.titleUnread = 0; updateTitle(); } });
 
-$('#chat-form').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const text = $('#chat-input').value.trim();
-  if (!text) return;
-  state.socket?.emit('chat', text);
-  $('#chat-input').value = '';
-});
 
 /* ---------------- painel e botões ---------------- */
 function showTab(name) {
@@ -1352,7 +1403,7 @@ async function renderDiag() {
 setInterval(() => { if (!$('#settings-modal').hidden) renderDiag(); }, 2000);
 $('#settings-close').onclick = () => { $('#settings-modal').hidden = true; };
 $('#settings-modal').addEventListener('pointerdown', (e) => { if (e.target.id === 'settings-modal') $('#settings-modal').hidden = true; });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('#settings-modal').hidden = true; $('#share-modal').hidden = true; } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('#settings-modal').hidden = true; $('#share-modal').hidden = true; Social.closeOverlays(); } });
 function leaveCall() {
   state.socket?.disconnect();
   closeAllPeers();
@@ -1663,28 +1714,34 @@ function renderPeople() {
   const ul = $('#people');
   if (!ul || !state.myId) return;
   ul.innerHTML = '';
-  const list = [{ id: state.myId, name: state.name, media: state.media, me: true }, ...[...state.peers.values()].map((p) => ({ id: p.id, name: p.name, media: p.media || {} }))];
+  const list = [{ ...personOf(state.myId), media: state.media }, ...[...state.peers.values()].map((p) => ({ ...personOf(p.id), media: p.media || {} }))];
   for (const person of list) {
     const li = document.createElement('li');
-    const av = document.createElement('span');
-    av.className = 'p-avatar';
-    av.textContent = initials(person.name);
-    av.style.background = colorOf(person.name);
+    const main = document.createElement('button');
+    main.type = 'button';
+    main.className = 'p-main';
+    main.title = 'Ver perfil';
+    main.onclick = () => Social.openCard(person.id, main);
+    const av = Social.makeAvatar(person, 'p-avatar');
     const nm = document.createElement('span');
     nm.className = 'p-name';
-    nm.textContent = person.name + (person.me ? ' (você)' : '');
-    if (person.id === state.owner) {
-      const small = document.createElement('small');
-      small.textContent = 'Dono da sala';
-      nm.append(small);
-    }
+    const strong = document.createElement('span');
+    strong.className = 'p-title';
+    strong.textContent = person.name + (person.me ? ' (você)' : '');
+    strong.style.color = accentOf(person);
+    nm.append(strong, Social.badgeRow(person, true));
+    const st = Social.statusLine(person);
+    const small = document.createElement('small');
+    small.textContent = st.full || (person.id === state.owner ? 'Dono da sala' : '');
+    if (small.textContent) nm.append(small);
     const icons = document.createElement('span');
     icons.className = 'p-icons';
     icons.innerHTML =
       (person.id === state.owner ? '<svg class="i owner"><use href="#i-crown"/></svg>' : '') +
       (person.media.sharing ? '<svg class="i"><use href="#i-screen"/></svg>' : '') +
       (person.media.mic ? '' : '<svg class="i"><use href="#i-mic-off"/></svg>');
-    li.append(av, nm, icons);
+    main.append(av, nm, icons);
+    li.append(main);
     if (isOwner() && !person.me) {
       const actions = document.createElement('span');
       actions.className = 'p-actions';
@@ -1856,7 +1913,7 @@ function wake() {
   idleTimer = setTimeout(goIdle, 3500);
 }
 function goIdle() {
-  const busy = !state.inCall || !document.body.classList.contains('has-stage') || !$('#settings-modal').hidden || !$('#share-modal').hidden
+  const busy = !state.inCall || !document.body.classList.contains('has-stage') || !$('#settings-modal').hidden || !$('#share-modal').hidden || Social.busy()
     || !$('#react-tray').hidden || !$('#poll-form').hidden || document.querySelector('.tile.vol-open')
     || document.activeElement?.matches('input, textarea, select');
   if (busy) return wake();
@@ -1922,7 +1979,8 @@ document.addEventListener('keydown', (e) => {
   if (!state.inCall || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (e.target.closest('input, textarea, select, [contenteditable]')) return;
   const k = e.key.toLowerCase();
-  if (k === 'm') toggleMic();
+  if (AudioTools.isPttKey(e)) return; // tratado em audio-tools.js
+  if (AudioTools.isMuteKey(e)) toggleMic();
   else if (k === 'v') toggleCam();
   else if (k === 's' && !$('#btn-share').hidden) askShare();
   else if (k === 'c') $('#btn-panel').click();

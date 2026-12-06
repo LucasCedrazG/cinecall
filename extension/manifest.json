@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CineCall Sync",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Assista Netflix, Prime Video, Disney+, Max e Globoplay junto com a sua sala do CineCall. Cada pessoa usa a própria conta; play, pause e avanço ficam sincronizados.",
   "icons": {
     "16": "icons/icon16.png",

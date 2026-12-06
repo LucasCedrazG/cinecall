@@ -35,6 +35,19 @@
       <symbol id="i-pip" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor" stroke="none"/></symbol>
       <symbol id="i-poll" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
       <symbol id="i-cc" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M10 10.5a2.5 2.5 0 1 0 0 3M17 10.5a2.5 2.5 0 1 0 0 3"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4-1-6Z"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2Z"/></symbol>
+      <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></symbol>
+      <symbol id="i-smile-plus" viewBox="0 0 24 24"><path d="M22 11v1a10 10 0 1 1-9-10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01M16 5h6M19 2v6"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+      <symbol id="i-float" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><rect x="12" y="10" width="8" height="5" rx="1"/><path d="M8 21h8"/></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/></symbol>
       <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5Z" fill="currentColor" stroke="none"/></symbol>
     </defs>
   </svg>
@@ -101,6 +114,11 @@
           <label>Seu nome
             <input id="name" name="name" required maxlength="30" placeholder="Como vão te chamar">
           </label>
+          <button type="button" id="open-profile" class="profile-chip">
+            <span id="profile-chip-av" class="av chip-av"></span>
+            <span class="chip-text"><b>Personalizar perfil</b><small id="profile-chip-sub">Foto, banner, cor, selos e status</small></span>
+            <svg class="i"><use href="#i-chevron"/></svg>
+          </button>
           <label>Sala
             <div class="row">
               <input id="room" name="room" required maxlength="40" placeholder="sessao-de-sabado">
@@ -150,6 +168,7 @@
           <button class="tab-btn active" data-tab="chat">Chat <span id="unread" class="badge" hidden></span></button>
           <button class="tab-btn" data-tab="watch">Assistir</button>
           <button class="tab-btn" data-tab="people">Pessoas</button>
+          <button class="tab-btn" data-tab="media">Mídia</button>
           <button id="close-panel" class="icon-btn" title="Fechar painel"><svg class="i"><use href="#i-close"/></svg></button>
         </div>
 
@@ -170,13 +189,44 @@
               <button class="primary small-btn">Criar enquete</button>
             </div>
           </form>
+          <div id="pinned-bar" class="pinned-bar" hidden>
+            <button id="pinned-toggle" class="pinned-head" type="button">
+              <svg class="i"><use href="#i-pin"/></svg>
+              <span id="pinned-preview" class="pinned-preview"></span>
+              <span id="pinned-count" class="pinned-count"></span>
+            </button>
+            <ul id="pinned-list" class="pinned-list" hidden></ul>
+          </div>
           <ul id="messages" class="messages"></ul>
           <p id="typing" class="typing" hidden></p>
-          <form id="chat-form" class="inline-form">
-            <button type="button" id="poll-new-btn" class="icon-btn" title="Criar enquete"><svg class="i"><use href="#i-poll"/></svg></button>
-            <input id="chat-input" placeholder="Mensagem" maxlength="500" autocomplete="off">
-            <button class="primary">Enviar</button>
+          <div id="reply-bar" class="reply-bar" hidden>
+            <svg class="i"><use href="#i-reply"/></svg>
+            <span id="reply-text" class="reply-text"></span>
+            <button type="button" id="reply-cancel" class="icon-btn" title="Cancelar resposta"><svg class="i"><use href="#i-close"/></svg></button>
+          </div>
+          <form id="chat-form" class="chat-form">
+            <div class="attach-wrap">
+              <button type="button" id="attach-btn" class="icon-btn" title="Enviar imagem, figurinha ou enquete" aria-haspopup="menu"><svg class="i"><use href="#i-plus"/></svg></button>
+              <div id="attach-menu" class="attach-menu" role="menu" hidden>
+                <button type="button" role="menuitem" id="attach-image"><svg class="i"><use href="#i-image"/></svg> Imagem ou GIF</button>
+                <button type="button" role="menuitem" id="attach-sticker"><svg class="i"><use href="#i-star"/></svg> Figurinhas</button>
+                <button type="button" role="menuitem" id="poll-new-btn"><svg class="i"><use href="#i-poll"/></svg> Enquete</button>
+              </div>
+              <div id="sticker-pop" class="sticker-pop" hidden>
+                <p class="sp-title">Suas figurinhas</p>
+                <div id="sticker-grid" class="sticker-grid"></div>
+                <p class="muted small sp-hint">Toque na estrela de qualquer imagem do chat para guardar aqui.</p>
+              </div>
+              <input id="img-input" type="file" accept="image/*" multiple hidden>
+            </div>
+            <div class="input-wrap">
+              <input id="chat-input" placeholder="Mensagem" maxlength="500" autocomplete="off">
+              <div id="rec-ui" class="rec-ui" hidden><span class="rec-dot"></span><span id="rec-time">0:00</span><span class="rec-hint">Solte para enviar · arraste para fora para cancelar</span></div>
+            </div>
+            <button type="button" id="rec-btn" class="icon-btn rec-btn" title="Segure para gravar um áudio"><svg class="i"><use href="#i-mic"/></svg></button>
+            <button id="send-btn" class="primary send-btn" title="Enviar"><svg class="i"><use href="#i-send"/></svg><span class="sr">Enviar</span></button>
           </form>
+          <div id="drop-hint" class="drop-hint" hidden>Solte a imagem para enviar</div>
         </div>
 
         <div id="tab-watch" class="tab">
@@ -224,6 +274,10 @@
           </section>
         </div>
 
+        <div id="tab-media" class="tab">
+          <div id="gallery" class="gallery"></div>
+        </div>
+
         <div id="tab-people" class="tab">
           <section id="pending-box" class="pending-box" hidden>
             <p class="pending-title">Pedindo para entrar</p>
@@ -269,6 +323,7 @@
           <button data-emoji="😂" title="Risada">😂</button><button data-emoji="😮" title="Surpresa">😮</button><button data-emoji="😍" title="Amei">😍</button><button data-emoji="🔥" title="Fogo">🔥</button><button data-emoji="👏" title="Palmas">👏</button><button data-emoji="😱" title="Susto">😱</button>
         </div>
       </div>
+      <button id="btn-float" class="ctrl" hidden><span class="round"><svg class="i"><use href="#i-float"/></svg></span><span class="lbl">Flutuar</span></button>
       <button id="btn-panel" class="ctrl"><span class="round"><svg class="i"><use href="#i-chat"/></svg><span id="unread-dot" class="dot" hidden></span></span><span class="lbl">Chat e vídeo</span></button>
       <button id="btn-settings" class="ctrl"><span class="round"><svg class="i"><use href="#i-sliders"/></svg></span><span class="lbl">Ajustes</span></button>
       <button id="btn-leave" class="ctrl leave"><span class="round"><svg class="i"><use href="#i-leave"/></svg></span><span class="lbl">Sair</span></button>
@@ -282,7 +337,31 @@
         <h2 id="settings-title">Ajustes</h2>
         <button id="settings-close" class="icon-btn" title="Fechar"><svg class="i"><use href="#i-close"/></svg></button>
       </div>
+      <button type="button" id="settings-profile" class="profile-chip in-modal">
+        <span id="settings-profile-av" class="av chip-av"></span>
+        <span class="chip-text"><b>Seu perfil</b><small>Foto, banner, cor, selos, status e bio</small></span>
+        <svg class="i"><use href="#i-chevron"/></svg>
+      </button>
       <div id="settings-slot"></div>
+      <section class="audio-settings">
+        <p class="shortcuts-title">Microfone</p>
+        <label class="check"><input type="checkbox" id="ns-advanced"> Supressão de ruído com IA (tira barulho de ventilador, teclado e rua)</label>
+        <p class="muted small ns-note">Roda no seu navegador. Usa um pouco mais de processador; se o PC esquentar ou o áudio picotar, desligue.</p>
+        <div class="ptt-row">
+          <label class="field">Modo do microfone
+            <select id="ptt-mode">
+              <option value="off">Aberto (liga e desliga no botão)</option>
+              <option value="ptt">Apertar para falar</option>
+            </select>
+          </label>
+          <div class="field">Tecla de apertar para falar
+            <button type="button" id="ptt-key" class="key-btn"></button>
+          </div>
+          <div class="field">Tecla de mutar
+            <button type="button" id="mute-key" class="key-btn"></button>
+          </div>
+        </div>
+      </section>
       <label class="check"><input type="checkbox" id="sounds-on" checked> Tocar som quando alguém entra, sai ou manda mensagem</label>
       <label class="check"><input type="checkbox" id="share-hint-on" checked> Mostrar as instruções antes de compartilhar a tela</label>
       <div class="diag">
@@ -293,7 +372,8 @@
       <div class="shortcuts">
         <p class="shortcuts-title">Atalhos de teclado</p>
         <dl>
-          <div><dt><kbd>M</kbd></dt><dd>Liga e desliga o microfone</dd></div>
+          <div><dt><kbd id="kbd-mute">M</kbd></dt><dd>Liga e desliga o microfone</dd></div>
+          <div id="kbd-ptt-row" hidden><dt><kbd id="kbd-ptt">Espaço</kbd></dt><dd>Segure para falar</dd></div>
           <div><dt><kbd>V</kbd></dt><dd>Liga e desliga a câmera</dd></div>
           <div><dt><kbd>S</kbd></dt><dd>Compartilha a tela ou para</dd></div>
           <div><dt><kbd>C</kbd></dt><dd>Abre e fecha o chat</dd></div>
@@ -325,11 +405,89 @@
       </div>
     </div>
   </div>
+  <!-- Editor de perfil -->
+  <div id="profile-modal" class="modal" hidden>
+    <div class="modal-card profile-card-editor" role="dialog" aria-labelledby="profile-title">
+      <div class="modal-head">
+        <h2 id="profile-title">Seu perfil</h2>
+        <button id="profile-close" class="icon-btn" title="Fechar"><svg class="i"><use href="#i-close"/></svg></button>
+      </div>
+      <div class="pe-layout">
+        <form id="profile-form" class="pe-form">
+          <label class="field">Nome
+            <input id="pf-name" maxlength="30" placeholder="Como vão te chamar">
+          </label>
+          <div class="field"><span class="fh">Foto de perfil <span class="opt-dark">imagem ou GIF até 1 MB</span></span>
+            <div class="pe-row">
+              <label class="text-btn small-btn file-btn">Escolher foto<input id="pf-avatar" type="file" accept="image/*" hidden></label>
+              <button type="button" id="pf-avatar-rm" class="text-btn small-btn danger-text" hidden>Remover</button>
+            </div>
+          </div>
+          <div class="field"><span class="fh">Banner <span class="opt-dark">imagem ou GIF até 2 MB, formato largo</span></span>
+            <div class="pe-row">
+              <label class="text-btn small-btn file-btn">Escolher banner<input id="pf-banner" type="file" accept="image/*" hidden></label>
+              <button type="button" id="pf-banner-rm" class="text-btn small-btn danger-text" hidden>Remover</button>
+            </div>
+          </div>
+          <div class="field">Cor de destaque
+            <div id="pf-accents" class="swatches" role="radiogroup" aria-label="Cor de destaque"></div>
+          </div>
+          <div class="field">Moldura do avatar
+            <div id="pf-frames" class="chips" role="radiogroup" aria-label="Moldura"></div>
+          </div>
+          <div class="field"><span class="fh">Selos <span class="opt-dark">até 3</span></span>
+            <div id="pf-badges" class="chips"></div>
+          </div>
+          <div class="field">Status
+            <div class="pe-row status-row">
+              <input id="pf-status-emoji" class="emoji-input" maxlength="8" placeholder="🍿" aria-label="Emoji do status">
+              <input id="pf-status-text" maxlength="60" placeholder="O que você está fazendo?">
+            </div>
+            <div id="pf-status-presets" class="chips small-chips"></div>
+          </div>
+          <label class="field"><span class="fh">Bio <span class="opt-dark"><span id="pf-bio-count">0</span>/160</span></span>
+            <textarea id="pf-bio" maxlength="160" rows="3" placeholder="Fale um pouco de você: gêneros favoritos, o último filme que amou…"></textarea>
+          </label>
+        </form>
+        <div class="pe-preview">
+          <p class="muted small pe-preview-title">Assim os outros veem você</p>
+          <div id="pf-preview"></div>
+        </div>
+      </div>
+      <div class="share-actions">
+        <button type="button" id="profile-cancel" class="text-btn">Cancelar</button>
+        <button type="button" id="profile-save" class="primary">Salvar perfil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card de perfil (abre ao clicar em alguém) -->
+  <div id="card-pop" class="card-pop" role="dialog" aria-label="Perfil" hidden></div>
+
+  <!-- Reações nas mensagens -->
+  <div id="react-pop" class="react-pop" hidden></div>
+
+  <!-- Imagem ampliada -->
+  <div id="lightbox" class="lightbox" hidden>
+    <div class="lb-top">
+      <span id="lb-caption" class="lb-caption"></span>
+      <button id="lb-star" class="icon-btn" title="Guardar como figurinha"><svg class="i"><use href="#i-star"/></svg></button>
+      <a id="lb-download" class="icon-btn" title="Baixar" download><svg class="i"><use href="#i-download"/></svg></a>
+      <button id="lb-close" class="icon-btn" title="Fechar"><svg class="i"><use href="#i-close"/></svg></button>
+    </div>
+    <button id="lb-prev" class="lb-nav prev" title="Anterior"><svg class="i"><use href="#i-chevron"/></svg></button>
+    <img id="lb-img" alt="">
+    <button id="lb-next" class="lb-nav next" title="Próxima"><svg class="i"><use href="#i-chevron"/></svg></button>
+  </div>
+
   <div id="audios" hidden></div>
+  <div id="ptt-hint" class="ptt-hint" hidden></div>
   <button id="audio-unlock" class="unlock-btn floating" hidden><svg class="i"><use href="#i-volume"/></svg> Ativar som</button>
   <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
 
   <script src="/vendor/socket.io.min.js"></script>
   <script src="app.js"></script>
+  <script src="social.js"></script>
+  <script src="audio-tools.js"></script>
 </body>
 </html>

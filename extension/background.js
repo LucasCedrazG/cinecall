@@ -68,6 +68,7 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onMessage.addListener((msg) => {
     const entry = tabs.get(port);
     if (msg.type === 'sync' && entry?.joined) entry.socket.emit('ext-sync', msg.data);
+    if (msg.type === 'presence' && entry?.joined) entry.socket.emit('ext-presence', msg.data);
   });
   port.onDisconnect.addListener(() => closeSocket(port));
 });
